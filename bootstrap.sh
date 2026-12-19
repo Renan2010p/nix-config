@@ -116,10 +116,15 @@ cores = 0
 sandbox = true
 keep-outputs = true
 keep-derivations = true
+keep-going = true
 warn-dirty = false
 connect-timeout = 5
 download-attempts = 3
+http-connections = 25
 fallback = true
+# Libera espaço automaticamente se o disco ficar com menos de 5 GiB livres
+min-free = 5368709120
+max-free = 21474836480
 substituters = https://cache.nixos.org https://nix-community.cachix.org
 trusted-public-keys = ${CACHE_KEY} ${COMMUNITY_KEY}
 # <<< renan-nix <<<

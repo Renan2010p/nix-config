@@ -25,6 +25,7 @@
       "..." = "cd ../..";
       grep = "grep --color=auto";
       nixgc = "nix-collect-garbage --delete-older-than 30d";
+      nixopt = "nix-store --optimise";
     };
   };
 

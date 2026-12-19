@@ -31,7 +31,7 @@
       # GitHub CLI
       gh
 
-      # Game engine (Godot 4.8, mesma versão do Arch atual)
+      # Game engine: Godot 4.8-stable (última versão estável; ver pkgs.godot_4_8)
       godot_4_8
     ];
   };

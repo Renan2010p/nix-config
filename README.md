@@ -12,13 +12,13 @@ Ela tem duas camadas:
 
 ### Camada Nix / Home Manager
 
-- **Nix** com flakes habilitados, caches (`cache.nixos.org` + `nix-community`), otimizações de build (`max-jobs = auto`, `cores = 0`, `auto-optimise-store`) e coleta de lixo automática semanal (mantém 30 dias).
+- **Nix** com flakes habilitados, caches (`cache.nixos.org` + `nix-community`), otimizações de build (`max-jobs = auto`, `cores = 0`, `auto-optimise-store`, `keep-going`, `http-connections = 25`), coleta de lixo automática semanal (mantém 30 dias), deduplicação mensal do store (`nix-store --optimise` via timer) e GC emergencial por espaço livre (`min-free` 5 GiB / `max-free` 20 GiB).
 - **Shell**: Bash com histórico maior, aliases e `starship` (com Nerd Font), `zoxide`, `direnv` + `nix-direnv`, `fzf`, `bat`, `eza`, `btop`, `tmux`, `tealdeer`.
 - **Git**: identidade, `main` como branch padrão, `pull.rebase`, `push.autoSetupRemote`, `rerere`, `git-lfs` e diffs com `delta`.
 - **Sessão padrão**: `~/.dmrc` com `Session=cinnamon` (Cinnamon no Xorg).
 - **Pacotes** divididos em módulos que podem ser ligados/desligados individualmente:
   - `cli`: utilitários de terminal, rede, arquivos e monitoramento.
-  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8** (`godot_4_8`).
+  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8-stable** (`godot_4_8`, versão estável mais recente).
   - `desktop`: **Firefox Nightly** (`firefox-nightly-bin`), **Brave Origin Nightly** (`brave-origin-nightly-bin`), Discord, apps GNOME essenciais, Nerd Font JetBrains Mono e fontconfig.
   - `media`: ffmpeg, mpv, vlc, yt-dlp, ImageMagick.
   - `ai`: opencode e llama.cpp.
@@ -32,9 +32,11 @@ Ela tem duas camadas:
 
 ### Camada nativa (`system/essenciais.sh`)
 
+- **Xlibre** no Arch (fork do Xorg): adiciona o repositório `xlibre-beta` (`packages.xlibre.net/arch/beta`) e instala `xlibre-meta` no lugar do `xorg-server`/`xorg-server-common`.
 - **Cinnamon em Xorg** com **LightDM** (`user-session=cinnamon`, greeter `lightdm-gtk-greeter`).
 - **Steam** nativo (habilita `[multilib]` no Arch se precisar; em Debian/Fedora tenta o pacote nativo e cai para Flatpak se não existir).
 - **Flatpak** + remote **Flathub** + app **Sober** (`org.vinegarhq.Sober`).
+- **Otimizações de pacotes no Arch**: garante `Color`, `ILoveCandy` e `ParallelDownloads = 10` no `pacman.conf` (com backup) e instala `pacman-contrib` com `paccache.timer` para limpar o cache de pacotes automaticamente (mantém as 3 últimas versões).
 
 > Drivers de vídeo (NVIDIA/Intel), kernel e afins continuam sendo instalados pela distro.
 > O Nix não mexe em Xorg, LightDM, Steam ou Flatpak para não quebrar a integração do sistema.
@@ -171,7 +173,9 @@ Se for usar em outra máquina com outro nome de usuário, ajuste:
 
 ## Observações
 
+- **Xlibre**: configurado automaticamente no Arch (repositório `xlibre-beta`, pacote `xlibre-meta`). Em Debian/Fedora o script usa o Xorg da distro, pois o Xlibre não está nos repositórios oficiais dessas distros; instale-o manualmente por fora se quiser lá também.
 - **Cinnamon em Xorg**: o LightDM usa a sessão `cinnamon.desktop` (Xorg). O script não reinicia o LightDM para não derrubar sua sessão; faça logout/reboot depois de rodar.
+- **Godot**: `godot_4_8` é a versão estável mais recente (4.8-stable, dez/2026); o Nix pega do cache do nixpkgs.
 - **Steam**: no Arch precisa do repositório `[multilib]` (o script habilita se faltar, com backup do `pacman.conf`). Drivers 32-bit (NVIDIA/Intel) continuam por conta da distro.
 - **NVIDIA / NixGL**: em sistemas com NVIDIA proprietária, apps GUI do Nix podem precisar de `nixGL` para usar a GPU dedicada. Por padrão eles usam Mesa/Intel ou software; a configuração do sistema (Xorg/Wayland/drivers) continua sendo a da distro.
 - **Primeira ativação**: baixa os pacotes do cache do Nix (pode levar alguns minutos). Ativações seguintes são rápidas.

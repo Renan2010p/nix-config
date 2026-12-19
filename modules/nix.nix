@@ -19,6 +19,7 @@
     warn-dirty = false;
     keep-outputs = true;
     keep-derivations = true;
+    keep-going = true;
     fallback = true;
     connect-timeout = 5;
     download-attempts = 3;
@@ -41,5 +42,25 @@
     dates = "weekly";
     options = "--delete-older-than 30d";
     randomizedDelaySec = "1h";
+  };
+
+  # Deduplicação mensal do store (complementa o auto-optimise-store do daemon).
+  systemd.user.services.nix-optimise = {
+    Unit.Description = "Otimiza o store do Nix (deduplicação)";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.nix}/bin/nix-store --optimise";
+    };
+  };
+
+  systemd.user.timers.nix-optimise = {
+    Unit.Description = "Otimização mensal do store do Nix";
+    Timer = {
+      OnCalendar = "monthly";
+      Persistent = true;
+      RandomizedDelaySec = "1h";
+      Unit = "nix-optimise.service";
+    };
+    Install.WantedBy = [ "timers.target" ];
   };
 }

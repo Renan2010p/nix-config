@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Camada nativa (fora do Nix): Cinnamon em Xorg + LightDM, Steam, Flatpak + Sober.
-# Testado no Arch Linux; inclui caminhos para Debian/Ubuntu e Fedora.
+# Camada nativa (fora do Nix): Cinnamon em Xorg + LightDM, Xlibre (Arch), Steam,
+# Flatpak + Sober e otimizações de pacotes (pacman/paccache).
 set -euo pipefail
 
 TARGET_USER="${TARGET_USER:-$(id -un)}"
+PACMAN_BACKUP_DONE=0
 
 ok()   { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[aviso]\033[0m %s\n' "$*" >&2; }
@@ -21,6 +22,38 @@ PRETTY="${PRETTY_NAME:-$DISTRO_ID}"
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 
 sudo -v
+
+backup_pacman_conf() {
+  if [ "$PACMAN_BACKUP_DONE" -eq 0 ]; then
+    sudo cp -a /etc/pacman.conf "/etc/pacman.conf.bak-renan-$(date +%Y%m%d-%H%M%S)"
+    PACMAN_BACKUP_DONE=1
+  fi
+}
+
+add_pacman_option() {
+  local key="$1" line="$2"
+  if ! grep -qE "^[[:space:]]*${key}([[:space:]]|=|$)" /etc/pacman.conf; then
+    backup_pacman_conf
+    sudo sed -i "/^\[options\]/a ${line}" /etc/pacman.conf
+    ok "pacman.conf: adicionado '${line}'"
+  fi
+}
+
+optimize_pacman_arch() {
+  ok "Verificando otimizações do pacman (Color, ILoveCandy, ParallelDownloads)..."
+  add_pacman_option "Color" "Color"
+  add_pacman_option "ILoveCandy" "ILoveCandy"
+  add_pacman_option "ParallelDownloads" "ParallelDownloads = 10"
+}
+
+ensure_xlibre_repo_arch() {
+  if ! grep -q '^\[xlibre-beta\]' /etc/pacman.conf; then
+    backup_pacman_conf
+    ok "Adicionando repositório Xlibre (xlibre-beta) ao /etc/pacman.conf..."
+    printf '\n[xlibre-beta]\nServer = https://packages.xlibre.net/arch/beta/$arch\n' | sudo tee -a /etc/pacman.conf >/dev/null
+    sudo pacman -Sy --noconfirm
+  fi
+}
 
 configure_cinnamon_xorg() {
   ok "Configurando LightDM para iniciar Cinnamon em Xorg..."
@@ -73,23 +106,40 @@ install_steam_flatpak_fallback() {
 }
 
 install_arch() {
+  optimize_pacman_arch
+  ensure_xlibre_repo_arch
+
+  # Xlibre é um fork do Xorg e conflita com xorg-server/xorg-server-common.
+  if pacman -Qq | grep -qx 'xorg-server'; then
+    warn "Removendo o Xorg antigo para instalar o Xlibre (xlibre-xserver fornece xorg-server)..."
+    local remove_x=()
+    if pacman -Qq | grep -qx 'xorg-server'; then
+      remove_x+=(xorg-server)
+    fi
+    if pacman -Qq | grep -qx 'xorg-server-common'; then
+      remove_x+=(xorg-server-common)
+    fi
+    if [ "${#remove_x[@]}" -gt 0 ]; then
+      sudo pacman -Rdd --noconfirm "${remove_x[@]}" \
+        || warn "Falha ao remover o Xorg antigo; remova manualmente antes de instalar xlibre-meta."
+    fi
+  fi
+
   local pkgs=(
     cinnamon
     lightdm
     lightdm-gtk-greeter
+    xlibre-meta
     xorg-xinit
     xorg-xrandr
     xorg-xinput
     flatpak
+    pacman-contrib
   )
-
-  if ! pacman -Qq xlibre-xserver >/dev/null 2>&1 && ! pacman -Qq xorg-server >/dev/null 2>&1; then
-    pkgs+=(xorg-server)
-  fi
 
   if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
     ok "Habilitando o repositório [multilib] em /etc/pacman.conf (backup criado)..."
-    sudo cp -a /etc/pacman.conf "/etc/pacman.conf.bak-renan-$(date +%Y%m%d-%H%M%S)"
+    backup_pacman_conf
     sudo awk '
       BEGIN { in_multi = 0 }
       /^#\[multilib\]$/ { print "[multilib]"; in_multi = 1; next }
@@ -107,14 +157,21 @@ install_arch() {
 
   pkgs+=(steam)
 
-  ok "Instalando pacotes nativos no Arch: ${pkgs[*]}"
+  ok "Instalando pacotes nativos no Arch (Xlibre + Cinnamon Xorg + Steam + Flatpak): ${pkgs[*]}"
   sudo pacman -S --needed --noconfirm "${pkgs[@]}"
+
+  # Limpeza automática do cache de pacotes do pacman (mantém as 3 últimas versões).
+  if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    sudo systemctl enable --now paccache.timer >/dev/null 2>&1 \
+      || warn "Não foi possível habilitar paccache.timer automaticamente."
+  fi
 
   configure_cinnamon_xorg
   install_flatpak_sober || true
 }
 
 install_debian() {
+  warn "Xlibre é configurado automaticamente apenas no Arch; no Debian/Ubuntu será usado o Xorg da distro."
   ok "Atualizando apt e instalando Cinnamon (Xorg), LightDM, Flatpak..."
   sudo dpkg --add-architecture i386 || true
   sudo apt-get update
@@ -134,6 +191,7 @@ install_debian() {
 }
 
 install_fedora() {
+  warn "Xlibre é configurado automaticamente apenas no Arch; no Fedora será usado o Xorg da distro."
   ok "Instalando Cinnamon (Xorg), LightDM, Flatpak (dnf)..."
   sudo dnf install -y \
     cinnamon lightdm lightdm-gtk-greeter \
@@ -162,11 +220,13 @@ ok "Camada nativa concluída."
 cat <<EOF
 
 Feito:
+  - Xlibre configurado no Arch (repositório xlibre-beta + xlibre-meta)
   - Cinnamon em Xorg configurado como sessão do LightDM
     (/etc/lightdm/lightdm.conf.d/90-renan-cinnamon-xorg.conf)
   - Steam instalado (ou tentativa via Flatpak registrada acima)
   - Flatpak + Flathub + Sober verificados
+  - pacman: Color/ILoveCandy/ParallelDownloads e paccache.timer (Arch)
 
-Faça logout/login (ou reinicie) para entrar no Cinnamon via LightDM.
+Faça logout/login (ou reinicie) para entrar no Cinnamon via LightDM/Xlibre.
 Os drivers de vídeo (NVIDIA/Intel/etc.) continuam sendo responsabilidade da distro.
 EOF
