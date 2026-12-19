@@ -5,37 +5,37 @@
     cli.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Instala utilitários essenciais de linha de comando.";
+      description = "Install essential command-line utilities.";
     };
 
     dev.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Instala toolchains e ferramentas de desenvolvimento.";
+      description = "Install toolchains and development tools.";
     };
 
     desktop.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Instala apps de desktop, fonte Nerd Font e fontconfig.";
+      description = "Install desktop apps, Nerd Font and fontconfig.";
     };
 
     media.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Instala players e ferramentas de mídia.";
+      description = "Install media players and tools.";
     };
 
     ai.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Instala ferramentas de IA local (opencode, llama.cpp).";
+      description = "Install local AI tools (opencode, llama.cpp).";
     };
 
     gaming.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Instala clientes/utilitários de jogos via Nix (PrismLauncher, Moonlight, MangoHud). Steam/Wine continuam nativos da distro.";
+      description = "Install gaming clients/utilities via Nix (PrismLauncher, Moonlight, MangoHud). Steam/Wine stay native to the distro.";
     };
   };
 }

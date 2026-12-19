@@ -3,14 +3,14 @@
 {
   config = lib.mkIf config.my.desktop.enable {
     home.packages = with pkgs; [
-      # Navegadores
+      # Browsers
       firefox-nightly-bin
       brave-origin-nightly-bin
 
-      # Comunicação
+      # Communication
       discord
 
-      # Apps de desktop essenciais
+      # Essential desktop apps
       gnome-calculator
       gnome-clocks
       gnome-text-editor
@@ -18,14 +18,14 @@
       gnome-disk-utility
       file-roller
 
-      # Fonte com ícones para o prompt (Starship/eza)
+      # Icon font for the prompt (Starship/eza)
       nerd-fonts.jetbrains-mono
     ];
 
-    # Permite ao fontconfig enxergar as fontes instaladas pelo Nix.
+    # Allows fontconfig to see fonts installed by Nix.
     fonts.fontconfig.enable = true;
 
-    # Sessão padrão do usuário no LightDM: Cinnamon rodando em Xorg.
+    # Default user session in LightDM: Cinnamon running on Xorg.
     home.file.".dmrc".text = ''
       [Desktop]
       Session=cinnamon

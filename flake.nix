@@ -1,5 +1,5 @@
 {
-  description = "Configuração portátil do Renan: Nix + Home Manager para Arch Linux e outras distros";
+  description = "Renan's portable Nix + Home Manager configuration for Arch Linux and other distros";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -40,7 +40,7 @@
       hm = home-manager.packages.${system}.home-manager;
     in
     {
-      # Troque "renan" aqui (e em home.nix) se for usar outro usuário.
+      # Change "renan" here (and in home.nix) if using another user.
       homeConfigurations.renan = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
         modules = [ ./home.nix ];

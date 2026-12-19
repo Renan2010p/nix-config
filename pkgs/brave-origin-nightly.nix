@@ -1,8 +1,8 @@
 { pkgs, lib, ... }:
 
-# Brave Origin Nightly empacotado a partir do .deb oficial (mesmo artefato do AUR
-# brave-origin-nightly-bin). Reaproveita o make-brave.nix do nixpkgs, ajustando
-# os nomes específicos da variante nightly (paths/ícone/desktop).
+# Brave Origin Nightly packaged from the official .deb (same artifact as the AUR
+# brave-origin-nightly-bin package). Reuses nixpkgs' make-brave.nix, adjusting
+# the nightly-specific names (paths/icon/desktop files).
 let
   base = pkgs.callPackage (
     import "${pkgs.path}/pkgs/applications/networking/browsers/brave/make-brave.nix" {

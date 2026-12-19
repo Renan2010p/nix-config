@@ -1,16 +1,16 @@
 { config, pkgs, lib, ... }:
 
 {
-  # Faz o Home Manager funcionar bem fora do NixOS (Arch, Debian, Fedora...):
-  # XDG_DATA_DIRS, variáveis de sessão, integração com bash.
+  # Makes Home Manager work well outside NixOS (Arch, Debian, Fedora...):
+  # XDG_DATA_DIRS, session variables, bash integration.
   targets.genericLinux.enable = true;
 
-  # Usado para validar o nix.conf gerado e pelo serviço de GC.
+  # Used to validate the generated nix.conf and by the GC service.
   nix.package = pkgs.nix;
 
-  # Configuração do cliente Nix (~/.config/nix/nix.conf).
-  # As opções de build (max-jobs, cores, auto-optimise-store) ficam no
-  # /etc/nix/nix.conf do sistema, aplicadas pelo bootstrap.sh.
+  # Nix client configuration (~/.config/nix/nix.conf).
+  # Build options (max-jobs, cores, auto-optimise-store) live in the
+  # system /etc/nix/nix.conf, applied by bootstrap.sh.
   nix.settings = {
     experimental-features = [
       "nix-command"
@@ -36,7 +36,7 @@
     ];
   };
 
-  # Coleta de lixo automática dos perfis do usuário (systemd timer semanal).
+  # Automatic garbage collection for user profiles (weekly systemd timer).
   nix.gc = {
     automatic = true;
     dates = "weekly";
@@ -44,9 +44,9 @@
     randomizedDelaySec = "1h";
   };
 
-  # Deduplicação mensal do store (complementa o auto-optimise-store do daemon).
+  # Monthly store deduplication (complements the daemon's auto-optimise-store).
   systemd.user.services.nix-optimise = {
-    Unit.Description = "Otimiza o store do Nix (deduplicação)";
+    Unit.Description = "Optimize the Nix store (deduplication)";
     Service = {
       Type = "oneshot";
       ExecStart = "${pkgs.nix}/bin/nix-store --optimise";
@@ -54,7 +54,7 @@
   };
 
   systemd.user.timers.nix-optimise = {
-    Unit.Description = "Otimização mensal do store do Nix";
+    Unit.Description = "Monthly Nix store optimization";
     Timer = {
       OnCalendar = "monthly";
       Persistent = true;

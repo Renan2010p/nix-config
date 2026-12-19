@@ -36,7 +36,7 @@
     };
   };
 
-  # git diff/log/show com visual moderno (delta).
+  # Modern git diff/log/show output (delta).
   programs.delta = {
     enable = true;
     enableGitIntegration = true;

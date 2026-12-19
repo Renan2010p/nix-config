@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Instala o Nix (Arch via pacman; outras distros via instalador oficial)
-# e aplica a configuração do Home Manager deste repositório.
+# Installs Nix (Arch via pacman; other distros via the official installer)
+# and applies this repository's Home Manager configuration.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,18 +12,18 @@ CACHE_KEY="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
 COMMUNITY_KEY="nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 
 ok()   { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m[aviso]\033[0m %s\n' "$*" >&2; }
-die()  { printf '\033[1;31m[erro]\033[0m %s\n' "$*" >&2; exit 1; }
+warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<EOF
-Uso: ./bootstrap.sh [--apply-only]
+Usage: ./bootstrap.sh [--apply-only]
 
-  --apply-only   Não instala/configure o Nix no sistema; só aplica o Home Manager.
+  --apply-only   Do not install/configure Nix on the system; only apply Home Manager.
 
-Variáveis opcionais:
-  TARGET_USER=renan   Usuário dono da configuração (padrão: renan)
-  HM_CONFIG=renan     Atributo em homeConfigurations (padrão: renan)
+Optional variables:
+  TARGET_USER=renan   User that owns the configuration (default: renan)
+  HM_CONFIG=renan     Attribute in homeConfigurations (default: renan)
 EOF
 }
 
@@ -31,74 +31,74 @@ for arg in "$@"; do
   case "$arg" in
     --apply-only) APPLY_ONLY=1 ;;
     -h|--help) usage; exit 0 ;;
-    *) die "Opção desconhecida: $arg (use --help)" ;;
+    *) die "Unknown option: $arg (use --help)" ;;
   esac
 done
 
-[ "$(id -u)" -ne 0 ] || die "Rode como usuário normal ('$TARGET_USER'), não como root. O script usa sudo quando precisa."
-[ "$(id -un)" = "$TARGET_USER" ] || die "Este perfil pertence ao usuário '$TARGET_USER', mas você está como '$(id -un)'. Rode como '$TARGET_USER' ou ajuste TARGET_USER/HM_CONFIG/home.nix."
+[ "$(id -u)" -ne 0 ] || die "Run as a normal user ('$TARGET_USER'), not as root. The script uses sudo when needed."
+[ "$(id -un)" = "$TARGET_USER" ] || die "This profile belongs to user '$TARGET_USER', but you are '$(id -un)'. Run as '$TARGET_USER' or adjust TARGET_USER/HM_CONFIG/home.nix."
 
 if [ "$APPLY_ONLY" -eq 0 ]; then
-  command -v sudo >/dev/null 2>&1 || die "sudo não encontrado."
+  command -v sudo >/dev/null 2>&1 || die "sudo not found."
 
-  ok "Pedindo senha do sudo (necessária para instalar/configurar o Nix)..."
+  ok "Requesting sudo password (needed to install/configure Nix)..."
   sudo -v
 
-  # Mantém o timestamp do sudo ativo enquanto o script roda.
+  # Keep the sudo timestamp alive while the script runs.
   ( while true; do sleep 50; sudo -n true 2>/dev/null || exit; kill -0 "$$" 2>/dev/null || exit; done ) &
   SUDO_KEEPALIVE_PID=$!
   trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
 
   # shellcheck disable=SC1091
   . /etc/os-release
-  DISTRO_ID="${ID:-desconhecida}"
+  DISTRO_ID="${ID:-unknown}"
   DISTRO_LIKE="${ID_LIKE:-}"
 
   if [ "$DISTRO_ID" = "arch" ] || [[ " ${DISTRO_LIKE} " == *" arch "* ]]; then
     if [ ! -d /nix ] || ! command -v nix >/dev/null 2>&1; then
-      ok "Arch Linux detectado: instalando Nix via pacman..."
+      ok "Arch Linux detected: installing Nix via pacman..."
       sudo pacman -S --needed --noconfirm nix
     else
-      ok "Nix já instalado via pacman; pulando instalação."
+      ok "Nix already installed via pacman; skipping installation."
     fi
   else
     case " ${DISTRO_ID} ${DISTRO_LIKE} " in
       *" debian "*|*" ubuntu "*)
-        ok "Instalando dependências (apt)..."
+        ok "Installing dependencies (apt)..."
         sudo apt-get update
         sudo apt-get install -y curl xz-utils tar git ca-certificates
         ;;
       *" fedora "*|*" rhel "*)
-        ok "Instalando dependências (dnf)..."
+        ok "Installing dependencies (dnf)..."
         sudo dnf install -y curl xz tar git ca-certificates
         ;;
       *" suse "*|*" opensuse "*)
-        ok "Instalando dependências (zypper)..."
+        ok "Installing dependencies (zypper)..."
         sudo zypper --non-interactive install curl xz tar git ca-certificates
         ;;
       *)
-        warn "Distro não reconhecida: garanta curl, xz, tar e git instalados."
+        warn "Unrecognized distro: make sure curl, xz, tar and git are installed."
         ;;
     esac
 
     if [ ! -d /nix ]; then
-      ok "Instalando Nix pelo instalador oficial (modo daemon)..."
+      ok "Installing Nix via the official installer (daemon mode)..."
       tmp_installer="$(mktemp)"
       curl -fsSL https://nixos.org/nix/install -o "$tmp_installer"
       bash "$tmp_installer" --daemon
       rm -f "$tmp_installer"
     else
-      ok "Nix já instalado (/nix existe); pulando instalação."
+      ok "Nix already installed (/nix exists); skipping installation."
     fi
   fi
 
-  ok "Configurando /etc/nix/nix.conf (flakes, caches e otimizações)..."
+  ok "Configuring /etc/nix/nix.conf (flakes, caches and optimizations)..."
   tmp_conf="$(mktemp)"
   if sudo test -f /etc/nix/nix.conf; then
     sudo cat /etc/nix/nix.conf > "$tmp_conf"
   fi
 
-  # Remove um bloco antigo deste script, se existir, e preserva o resto.
+  # Remove an old block from this script, if any, and preserve the rest.
   awk '
     /^# >>> renan-nix >>>$/ { skip = 1; next }
     /^# <<< renan-nix <<<$/ { skip = 0; next }
@@ -122,7 +122,7 @@ connect-timeout = 5
 download-attempts = 3
 http-connections = 25
 fallback = true
-# Libera espaço automaticamente se o disco ficar com menos de 5 GiB livres
+# Automatically free space if the disk drops below 5 GiB free
 min-free = 5368709120
 max-free = 21474836480
 substituters = https://cache.nixos.org https://nix-community.cachix.org
@@ -140,11 +140,11 @@ EOF
     if [ "$DISTRO_ID" = "arch" ] || [[ " ${DISTRO_LIKE} " == *" arch "* ]]; then
       sudo systemctl enable --now nix-daemon.socket >/dev/null 2>&1 \
         || sudo systemctl enable --now nix-daemon.service >/dev/null 2>&1 \
-        || warn "Não foi possível habilitar o nix-daemon automaticamente."
+        || warn "Could not enable nix-daemon automatically."
     else
       sudo systemctl enable --now nix-daemon.service >/dev/null 2>&1 \
         || sudo systemctl enable --now nix-daemon.socket >/dev/null 2>&1 \
-        || warn "Não foi possível habilitar o nix-daemon automaticamente."
+        || warn "Could not enable nix-daemon automatically."
     fi
 
     sudo systemctl try-restart nix-daemon.service >/dev/null 2>&1 || true
@@ -154,11 +154,11 @@ EOF
       sleep 0.5
     done
   else
-    warn "systemd não detectado; inicie o nix-daemon manualmente se necessário."
+    warn "systemd not detected; start nix-daemon manually if needed."
   fi
 fi
 
-# Carrega o ambiente do Nix nesta sessão do script.
+# Load the Nix environment into this script session.
 set +u
 for f in /etc/profile.d/nix-daemon.sh /etc/profile.d/nix.sh /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh; do
   if [ -f "$f" ]; then
@@ -170,10 +170,10 @@ set -u
 export PATH="/nix/var/nix/profiles/default/bin:$HOME/.nix-profile/bin:$PATH"
 
 command -v nix >/dev/null 2>&1 \
-  || die "Nix não encontrado no PATH. Abra um terminal novo e rode: ./bootstrap.sh --apply-only"
+  || die "Nix not found in PATH. Open a new terminal and run: ./bootstrap.sh --apply-only"
 
-ok "Aplicando a configuração com Home Manager..."
-ok "Na primeira vez os pacotes são baixados do cache; pode levar alguns minutos."
+ok "Applying configuration with Home Manager..."
+ok "On first run, packages are downloaded from the cache; this may take a few minutes."
 
 cd "$REPO_DIR"
 if command -v home-manager >/dev/null 2>&1; then
@@ -183,13 +183,13 @@ else
     run "$REPO_DIR#home-manager" -- switch --flake "$REPO_DIR#$HM_CONFIG"
 fi
 
-ok "Pronto!"
+ok "Done!"
 cat <<EOF
 
-Próximos passos:
-  1. Recarregue o shell (ou faça logout/login):  exec bash -l
-  2. Teste:  starship --version && btop --version && nix --version
-  3. Camada nativa (Cinnamon Xorg, Steam, Flatpak + Sober):  ./system/essenciais.sh
-  4. Para atualizar depois:  ./update.sh
-  5. Dotfiles antigos foram salvos como *.hm-backup (ex.: ~/.bashrc.hm-backup)
+Next steps:
+  1. Reload your shell (or log out/in):  exec bash -l
+  2. Test:  starship --version && btop --version && nix --version
+  3. Native layer (Cinnamon Xorg, Steam, Flatpak + Sober):  ./system/essentials.sh
+  4. To update later:  ./update.sh
+  5. Old dotfiles were saved as *.hm-backup (e.g. ~/.bashrc.hm-backup)
 EOF

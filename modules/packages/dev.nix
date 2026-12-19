@@ -21,7 +21,7 @@
       clang
       lld
 
-      # Produtividade de desenvolvimento
+      # Development productivity
       just
       hyperfine
       tokei
@@ -31,7 +31,7 @@
       # GitHub CLI
       gh
 
-      # Game engine: Godot 4.8-stable (última versão estável; ver pkgs.godot_4_8)
+      # Game engine: Godot 4.8-stable (latest stable release; see pkgs.godot_4_8)
       godot_4_8
     ];
   };

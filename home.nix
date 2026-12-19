@@ -19,10 +19,10 @@
     homeDirectory = "/home/renan";
     stateVersion = "26.11";
 
-    # Estamos usando nixpkgs unstable + Home Manager master.
+    # Using nixpkgs unstable + Home Manager master.
     enableNixpkgsReleaseCheck = false;
 
-    # Arquivos existentes que o Home Manager for substituir viram *.hm-backup.
+    # Existing files replaced by Home Manager are saved as *.hm-backup.
     backupFileExtension = "hm-backup";
 
     sessionPath = [
@@ -38,10 +38,10 @@
     };
   };
 
-  # Fornece o comando `home-manager` no perfil do usuário.
+  # Provides the `home-manager` command in the user profile.
   programs.home-manager.enable = true;
 
-  # Liga/desliga categorias de pacotes (veja modules/options.nix).
+  # Enable/disable package categories (see modules/options.nix).
   # my = {
   #   cli.enable = true;
   #   dev.enable = true;

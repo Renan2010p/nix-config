@@ -3,7 +3,7 @@
 {
   config = lib.mkIf config.my.cli.enable {
     home.packages = with pkgs; [
-      # Rede e arquivos
+      # Network and files
       curl
       wget
       rsync
@@ -15,7 +15,7 @@
       less
       which
 
-      # Monitoramento e diagnóstico
+      # Monitoring and diagnostics
       fastfetch
       htop
       ncdu
@@ -24,14 +24,14 @@
       procs
       bottom
 
-      # Busca e utilitários
+      # Search and utilities
       ripgrep
       fd
       jq
       yq-go
       trash-cli
 
-      # Editores
+      # Editors
       neovim
       vim
       nano

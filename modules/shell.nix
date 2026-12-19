@@ -19,7 +19,7 @@
       "checkjobs"
     ];
 
-    # Aliases de ls/ll/la/lt/lla vêm do módulo programs.eza.
+    # ls/ll/la/lt/lla aliases come from the programs.eza module.
     shellAliases = {
       ".." = "cd ..";
       "..." = "cd ../..";
