@@ -1,0 +1,7 @@
+# Artefatos de build/avaliação do Nix
+result
+result-*
+.direnv/
+
+# Backups gerados pelo Home Manager
+*.hm-backup
