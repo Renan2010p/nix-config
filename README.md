@@ -14,7 +14,7 @@ It contains two ways to use the same Home Manager profile:
 - **Boot**: Limine EFI, kernel `linuxPackages_latest` (7.3.x), kernel params matching the current machine, `/` on Btrfs (`compress=zstd:3`) and `/boot` on vfat via UUIDs from `nixos/hardware-configuration.nix`.
 - **Hardware**: Intel iGPU + NVIDIA GeForce GT 710 using `nvidiaPackages.legacy_470` (`470.256.02`) with PRIME offload (`PCI:0:2:0` Intel, `PCI:1:0:0` NVIDIA), 32-bit graphics enabled.
 - **Desktop**: **Xlibre** via `github:r1w1s1/xlibre-nixos` overlay (`xorg-server` attribute becomes `xlibre-xserver` 25.2.4), **Cinnamon on Xorg** (`services.desktopManager.cinnamon`), **LightDM**, default session `cinnamon`, XKB `br`/`abnt2`.
-- **Apps at system level**: `programs.steam.enable`, `services.flatpak.enable`, Flatpak apps (Flathub + Sober) managed declaratively by the `nix-flatpak` Home Manager module, `programs.dconf.enable`.
+- **Apps/compilers at system level**: `programs.steam.enable`, `services.flatpak.enable`, Flatpak apps (Flathub + Sober) managed declaratively by the `nix-flatpak` Home Manager module, `programs.dconf.enable`, `gcc`, `clang`/`clang-tools` (clangd), `rustup` and `ps2dev`.
 - **Locale/network**: `pt_BR.UTF-8`, `America/Sao_Paulo`, `br-abnt2` console keymap, NetworkManager.
 - **User**: `renan` (groups `wheel`, `networkmanager`, `video`, `audio`, `input`, shell Bash, initial password `changeme` — change with `passwd` after first login).
 - **Nix**: flakes enabled, `auto-optimise-store`, weekly GC (30 days), automatic monthly store optimisation, Home Manager integrated with `useGlobalPkgs` + `useUserPackages`.
@@ -100,6 +100,7 @@ nix-config/
 ├── home.nix                     # Home Manager profile (shared by NixOS and standalone)
 ├── bootstrap.sh                 # installs Nix on Arch/other distros and applies standalone HM
 ├── update.sh                    # nix flake update + home-manager switch (standalone)
+├── setup.sh                     # NixOS ISO installer + post-install setup (wipes target disk)
 ├── nixos/
 │   ├── configuration.nix        # full NixOS system: Xlibre, Cinnamon Xorg, Steam, Flatpak, PS2DEV...
 │   └── hardware-configuration.nix # this machine (Btrfs root, vfat /boot, Limine, Intel+NVIDIA 470)
@@ -126,6 +127,33 @@ nix-config/
 
 ### Option A — NixOS (whole system)
 
+#### Automated install from the NixOS ISO (`setup.sh`)
+
+Boot the **NixOS installer ISO in UEFI mode** with network access. Put this repo on the live system (for example clone it, or pre-copy it to a USB stick), then run as root:
+
+```bash
+# if git is not available in the live ISO, use: nix-shell -p git
+git clone git@github.com:Renan2010p/nix-config.git /root/nix-config
+cd /root/nix-config
+
+# Interactive: asks for target disk, confirmation and user password
+./setup.sh
+
+# Or choose the disk and skip confirmations (password stays "changeme")
+./setup.sh --disk /dev/sda --yes
+```
+
+What `setup.sh` does:
+1. Refuses USB target disks and wipes the selected internal disk (GPT: 1 GiB FAT32 ESP + Btrfs root).
+2. Mounts everything at `/mnt`, copies the repo to `/home/renan/nix-config` and regenerates `nixos/hardware-configuration.nix` with `nixos-generate-config`.
+3. Runs `nixos-install --flake /mnt/home/renan/nix-config#renan --no-root-passwd` (downloads inputs/packages and builds `ps2dev`, Xlibre, etc.).
+4. Symlinks `/etc/nixos -> /home/renan/nix-config` (hostname is `renan`, so plain `sudo nixos-rebuild switch` works after boot).
+5. Sets the chosen password for `renan` via `nixos-enter` + `chpasswd`, unmounts `/mnt` and offers to reboot.
+
+> The ISO must be UEFI (Limine EFI) and needs internet to fetch flakes/packages. `--yes` leaves the initial password as `changeme`.
+
+#### Manual NixOS install / switching
+
 > `nixos/hardware-configuration.nix` is pre-filled for the current machine (Intel 4th gen + NVIDIA GT 710, `/dev/sda2` Btrfs root, `/dev/sda1` vfat `/boot`, Limine EFI). On another machine, regenerate it with `nixos-generate-config`.
 
 From a NixOS installer or an existing NixOS system:
@@ -149,8 +177,10 @@ sudo nixos-rebuild switch --flake ~/nix-config#renan      # apply now
 After first login:
 
 ```bash
-passwd          # initial password is "changeme"
+passwd          # only needed if initial password is still "changeme"
 ee-gcc --version
+clang --version && gcc --version
+rustup toolchain list       # stable (default), nightly
 ```
 
 Notes:

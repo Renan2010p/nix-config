@@ -44,7 +44,7 @@
   hardware.cpu.intel.updateMicrocode = true;
 
   # --- Locale / network ----------------------------------------------------
-  networking.hostName = "nixos";
+  networking.hostName = "renan";
   networking.networkmanager.enable = true;
 
   time.timeZone = "America/Sao_Paulo";
@@ -91,6 +91,9 @@
 
   # --- PS2DEV toolchain + Rustup (also installed in the Home Manager profile)
   environment.systemPackages = [
+    pkgs.gcc
+    pkgs.clang
+    pkgs.clang-tools
     pkgs.ps2dev
     pkgs.rustup
   ];
