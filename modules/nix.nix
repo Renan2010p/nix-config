@@ -1,12 +1,13 @@
 { config, pkgs, lib, ... }:
 
 {
-  # Makes Home Manager work well outside NixOS (Arch, Debian, Fedora...):
-  # XDG_DATA_DIRS, session variables, bash integration.
-  targets.genericLinux.enable = true;
+  # Makes the standalone Home Manager work well outside NixOS (Arch, Debian, Fedora...).
+  # On NixOS the OS already provides all of this, so it is disabled.
+  targets.genericLinux.enable = !config.my.isNixOS.enable;
 
   # Used to validate the generated nix.conf and by the GC service.
-  nix.package = pkgs.nix;
+  # On NixOS, the NixOS module already sets this option.
+  nix.package = lib.mkIf (!config.my.isNixOS.enable) pkgs.nix;
 
   # Nix client configuration (~/.config/nix/nix.conf).
   # Build options (max-jobs, cores, auto-optimise-store) live in the
@@ -44,8 +45,8 @@
     randomizedDelaySec = "1h";
   };
 
-  # Monthly store deduplication (complements the daemon's auto-optimise-store).
-  systemd.user.services.nix-optimise = {
+  # Monthly store deduplication (standalone only; NixOS uses nix.optimise.automatic).
+  systemd.user.services.nix-optimise = lib.mkIf (!config.my.isNixOS.enable) {
     Unit.Description = "Optimize the Nix store (deduplication)";
     Service = {
       Type = "oneshot";
@@ -53,7 +54,7 @@
     };
   };
 
-  systemd.user.timers.nix-optimise = {
+  systemd.user.timers.nix-optimise = lib.mkIf (!config.my.isNixOS.enable) {
     Unit.Description = "Monthly Nix store optimization";
     Timer = {
       OnCalendar = "monthly";

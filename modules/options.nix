@@ -2,6 +2,12 @@
 
 {
   options.my = {
+    isNixOS.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether Home Manager is running inside the NixOS configuration (disables genericLinux tweaks).";
+    };
+
     cli.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -35,7 +41,19 @@
     gaming.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Install gaming clients/utilities via Nix (PrismLauncher, Moonlight, MangoHud). Steam/Wine stay native to the distro.";
+      description = "Install gaming clients/utilities via Nix (PrismLauncher, Moonlight, MangoHud).";
+    };
+
+    gaming.steam.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install Steam from Nix (Home Manager standalone). Disable on NixOS where programs.steam is used.";
+    };
+
+    ps2.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install the PS2DEV environment (R5900 ee-gcc, IOP/DVP toolchains, PS2SDK, gsKit, ps2client, ps2-packer).";
     };
   };
 }

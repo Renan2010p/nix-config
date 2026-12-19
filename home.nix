@@ -5,6 +5,7 @@
     ./modules/options.nix
     ./modules/nix.nix
     ./modules/flatpak.nix
+    ./modules/ps2dev.nix
     ./modules/shell.nix
     ./modules/git.nix
     ./modules/packages/cli.nix
@@ -42,7 +43,7 @@
   # Provides the `home-manager` command in the user profile.
   programs.home-manager.enable = true;
 
-  # Enable/disable package categories (see modules/options.nix).
+  # Enable/disable categories (see modules/options.nix).
   # my = {
   #   cli.enable = true;
   #   dev.enable = true;
@@ -50,5 +51,6 @@
   #   media.enable = true;
   #   ai.enable = true;
   #   gaming.enable = true;
+  #   ps2.enable = true;
   # };
 }

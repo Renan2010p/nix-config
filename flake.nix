@@ -1,5 +1,5 @@
 {
-  description = "Renan's portable Nix + Home Manager configuration for Arch Linux and other distros";
+  description = "Renan's portable Nix + Home Manager configuration for NixOS, Arch Linux and other distros";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -17,6 +17,12 @@
     nix-flatpak = {
       url = "github:gmodena/nix-flatpak/?ref=v0.8.0";
     };
+
+    # Xlibre packages + overlay replacing xorg-server/xf86-* attributes.
+    xlibre-nixos = {
+      url = "github:r1w1s1/xlibre-nixos";
+      flake = false;
+    };
   };
 
   outputs =
@@ -26,25 +32,47 @@
       home-manager,
       firefox-nightly,
       nix-flatpak,
+      xlibre-nixos,
       ...
-    }:
+    }@inputs:
     let
       system = "x86_64-linux";
 
       pkgs = import nixpkgs {
         inherit system;
-        config.allowUnfree = true;
+        config = {
+          allowUnfree = true;
+          nvidia.acceptLicense = true;
+          problems.handlers."gtk+".broken = "warn";
+        };
         overlays = [
           firefox-nightly.overlays.default
-          (final: prev: {
-            brave-origin-nightly-bin = final.callPackage ./pkgs/brave-origin-nightly.nix { };
-          })
+          self.overlays.default
         ];
       };
 
       hm = home-manager.packages.${system}.home-manager;
     in
     {
+      overlays.default = final: prev: {
+        brave-origin-nightly-bin = final.callPackage ./pkgs/brave-origin-nightly.nix { };
+        ps2dev = final.callPackage ./pkgs/ps2dev.nix { };
+      };
+
+      # Full system (NixOS): pure Nix for OS + user environment.
+      nixosConfigurations.renan = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = {
+          inherit inputs self;
+        };
+        modules = [
+          home-manager.nixosModules.home-manager
+          ./nixos/configuration.nix
+          ./nixos/hardware-configuration.nix
+        ];
+      };
+
+      # Home Manager standalone (Arch Linux / other distros with Nix installed).
       # Change "renan" here (and in home.nix) if using another user.
       homeConfigurations.renan = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
@@ -65,6 +93,7 @@
       packages.${system} = {
         brave-origin-nightly-bin = pkgs.brave-origin-nightly-bin;
         firefox-nightly-bin = pkgs.firefox-nightly-bin;
+        ps2dev = pkgs.ps2dev;
       };
 
       formatter.${system} = pkgs.nixfmt;

@@ -1,219 +1,195 @@
 # nix-config
 
-**Modular, declarative and portable** Nix + Home Manager configuration for user `renan`.
-Works on **Arch Linux** (installed via pacman) and on **other Linux distros** (installed via the official Nix installer), always with the same set of apps and settings.
+**Modular, declarative and portable** configuration for user `renan`.
 
-It is **Nix-first**: user apps, dotfiles, Steam, Flatpak + Sober, browsers, Godot, etc. are all declared in Nix/Home Manager. The native script only touches host-level pieces that standalone Home Manager cannot manage on Arch (Xlibre, Cinnamon/LightDM, pacman settings).
+It contains two ways to use the same Home Manager profile:
+
+1. **Full NixOS system** (`nixosConfigurations.renan`) — the whole OS is pure Nix: Xlibre X server, Cinnamon on Xorg + LightDM, NVIDIA legacy 470 (hybrid with Intel), Steam, Flatpak + Sober, Firefox Nightly, Brave Origin Nightly, Godot 4.8, **PS2DEV toolchain (R5900 `ee-gcc`, IOP, DVP, PS2SDK, gsKit, ps2client, ps2-packer)** and all user apps/dotfiles.
+2. **Home Manager standalone** (`homeConfigurations.renan`) — for Arch Linux / other distros where Nix is installed on top of the distro. On Arch, `system/essentials.sh` handles only the host pieces Home Manager cannot manage (Xlibre, Cinnamon Xorg + LightDM, pacman tweaks).
 
 ## What it configures
 
-### Nix / Home Manager layer
+### NixOS configuration (`nixos/configuration.nix`)
 
-- **Nix** with flakes enabled, caches (`cache.nixos.org` + `nix-community`), build optimizations (`max-jobs = auto`, `cores = 0`, `auto-optimise-store`, `keep-going`, `http-connections = 25`), weekly automatic garbage collection (keeps 30 days), monthly store deduplication (`nix-store --optimise` via timer) and emergency GC based on free space (`min-free` 5 GiB / `max-free` 20 GiB).
+- **Boot**: Limine EFI, kernel `linuxPackages_latest` (7.3.x), kernel params matching the current machine, `/` on Btrfs (`compress=zstd:3`) and `/boot` on vfat via UUIDs from `nixos/hardware-configuration.nix`.
+- **Hardware**: Intel iGPU + NVIDIA GeForce GT 710 using `nvidiaPackages.legacy_470` (`470.256.02`) with PRIME offload (`PCI:0:2:0` Intel, `PCI:1:0:0` NVIDIA), 32-bit graphics enabled.
+- **Desktop**: **Xlibre** via `github:r1w1s1/xlibre-nixos` overlay (`xorg-server` attribute becomes `xlibre-xserver` 25.2.4), **Cinnamon on Xorg** (`services.desktopManager.cinnamon`), **LightDM**, default session `cinnamon`, XKB `br`/`abnt2`.
+- **Apps at system level**: `programs.steam.enable`, `services.flatpak.enable`, Flatpak apps (Flathub + Sober) managed declaratively by the `nix-flatpak` Home Manager module, `programs.dconf.enable`.
+- **Locale/network**: `pt_BR.UTF-8`, `America/Sao_Paulo`, `br-abnt2` console keymap, NetworkManager.
+- **User**: `renan` (groups `wheel`, `networkmanager`, `video`, `audio`, `input`, shell Bash, initial password `changeme` — change with `passwd` after first login).
+- **Nix**: flakes enabled, `auto-optimise-store`, weekly GC (30 days), automatic monthly store optimisation, Home Manager integrated with `useGlobalPkgs` + `useUserPackages`.
+- **PS2DEV**: package and session variables installed for both system and user (see below).
+
+### Home Manager modules (shared by NixOS and standalone)
+
 - **Shell**: Bash with larger history, aliases and `starship` (with Nerd Font), `zoxide`, `direnv` + `nix-direnv`, `fzf`, `bat`, `eza`, `btop`, `tmux`, `tealdeer`.
-- **Git**: identity, `main` as default branch, `pull.rebase`, `push.autoSetupRemote`, `rerere`, `git-lfs` and diffs with `delta`.
-- **Default session**: `~/.dmrc` with `Session=cinnamon` (Cinnamon on Xorg).
-- **Flatpak (pure Nix)** via `nix-flatpak` Home Manager module:
-  - Flathub remote declared in Nix;
-  - **Sober** (`org.vinegarhq.Sober`) declared in Nix and installed in the user Flatpak installation;
-  - weekly automatic Flatpak updates through a systemd user timer;
-  - `flatpak` CLI itself also comes from Nix.
-- **Packages** split into modules that can be enabled/disabled individually:
-  - `cli`: terminal utilities, networking, files and monitoring.
-  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8-stable** (`godot_4_8`, latest stable release).
-  - `desktop`: **Firefox Nightly** (`firefox-nightly-bin`), **Brave Origin Nightly** (`brave-origin-nightly-bin`), Discord, essential GNOME apps, Nerd Font JetBrains Mono and fontconfig.
+- **Git**: identity, `main` default branch, `pull.rebase`, `push.autoSetupRemote`, `rerere`, `git-lfs`, diffs with `delta`.
+- **Flatpak (`modules/flatpak.nix`)**: `nix-flatpak` Home Manager module declares Flathub + Sober (`org.vinegarhq.Sober`) in the user installation, with weekly auto-updates.
+- **PS2 (`modules/ps2dev.nix`)**: installs `ps2dev` and sets `PS2DEV`, `PS2SDK`, `GSKIT`.
+- **Packages** split into togglable modules (`modules/options.nix`):
+  - `cli`: terminal utilities, networking, files, monitoring.
+  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8-stable** (`godot_4_8`).
+  - `desktop`: **Firefox Nightly** (`firefox-nightly-bin`), **Brave Origin Nightly** (`brave-origin-nightly-bin`), Discord, essential GNOME apps, Nerd Font JetBrains Mono, fontconfig, `~/.dmrc` with `Session=cinnamon`.
   - `media`: ffmpeg, mpv, vlc, yt-dlp, ImageMagick.
   - `ai`: opencode and llama.cpp.
-  - `gaming`: **Steam** (`pkgs.steam` with host graphics-driver paths enabled for non-NixOS distros), PrismLauncher, Moonlight and MangoHud.
-- **Dotfiles**: Home Manager only manages declared files. Any existing file it replaces is saved as `*.hm-backup`.
+  - `gaming`: Steam (standalone; on NixOS disabled in HM because `programs.steam` is used), PrismLauncher, Moonlight, MangoHud.
+  - `ps2`: PS2DEV toolchain.
 
-#### Browsers
+### PS2DEV toolchain (`pkgs/ps2dev.nix`)
 
-- **Firefox Nightly**: comes from the `nix-community/flake-firefox-nightly` flake (updated together with `./update.sh`).
-- **Brave Origin Nightly**: packaged in `pkgs/brave-origin-nightly.nix` from Brave's official `.deb`, version `1.103.31` (same artifact as AUR `brave-origin-nightly-bin`). To update, change `version`, `url` and `hash` in that file.
+Packages the official prebuilt PS2DEV release **v2.0.0** as a Nix derivation:
 
-### Host layer (`system/essentials.sh`) — Arch-centric
+- **Emotion Engine (R5900)**: `mips64r5900el-ps2-elf-gcc` 15.2.0 and aliases `ee-gcc`, `ee-g++`, `ee-ld`, `ee-as`, `ee-objcopy`, `ee-strip`, `ee-objdump`, `ee-gdb`, etc.
+- **IOP (R3000)**: `mipsel-none-elf-*` and aliases `iop-gcc`, `iop-g++`, etc.
+- **DVP**: `dvp-as` and binutils.
+- **SDK/libs**: `PS2SDK` (EE + IOP + `ports` with SDL2, zlib, etc.), `gsKit`, samples, `ps2client`, `fsclient`, `ps2-packer`, `ps2-packer-lite`, fixup/IRX/ADPCM tools.
+- All host tools are patched to run on NixOS; wrappers set `PS2DEV`, `PS2SDK`, `GSKIT` and PATH automatically.
+- Build-machine paths in `.pc`/`.cmake`/`.la`/ldscripts are rewritten to the Nix store path.
+- `installCheckPhase` verifies `ee-gcc --version`, `ee-g++`, `pkg-config` and compiles/links a minimal PS2 ELF.
 
-Home Manager standalone cannot manage display managers or system X servers on Arch, so this small script handles only:
+Quick check after `nixos-rebuild switch` or `home-manager switch`:
 
-- **Xlibre** on Arch (Xorg fork): adds the `xlibre-beta` repository (`packages.xlibre.net/arch/beta`) and installs `xlibre-meta` instead of `xorg-server`/`xorg-server-common`.
-- **Cinnamon on Xorg** with **LightDM** (`user-session=cinnamon`, `lightdm-gtk-greeter` greeter).
-- **Arch package-cache optimizations**: ensures `Color`, `ILoveCandy` and `ParallelDownloads = 10` in `pacman.conf` (with backup) and installs `pacman-contrib` with `paccache.timer` to clean the package cache automatically (keeps the last 3 versions).
+```bash
+ee-gcc --version                       # mips64r5900el-ps2-elf-gcc 15.2.0
+mips64r5900el-ps2-elf-gcc --version    # canonical name
+iop-gcc --version                      # mipsel-none-elf-gcc
+ps2client -h
+echo $PS2DEV $PS2SDK $GSKIT
+```
 
-> Video drivers (NVIDIA/Intel), kernel and similar items are still installed by the distro.
-> On Debian/Fedora the script falls back to the distro Xorg (Xlibre is automatic only on Arch).
+For a project flake/devShell:
+
+```nix
+{
+  inputs.nix-config.url = "github:Renan2010p/nix-config";
+  # ...
+  devShells.x86_64-linux.default = pkgs.mkShell {
+    buildInputs = [ inputs.nix-config.packages.x86_64-linux.ps2dev ];
+  };
+}
+```
+
+### Browsers
+
+- **Firefox Nightly**: `nix-community/flake-firefox-nightly` (`firefox-nightly-bin`).
+- **Brave Origin Nightly**: `pkgs/brave-origin-nightly.nix` from the official `.deb` (version `1.103.31`, same artifact as AUR `brave-origin-nightly-bin`). Update `version`, `url` and `hash` to bump.
+
+### Host layer for Arch standalone (`system/essentials.sh`)
+
+Only needed when not using the NixOS configuration:
+
+- Adds the `xlibre-beta` repository and installs `xlibre-meta` (replacing `xorg-server`/`xorg-server-common`).
+- Configures LightDM for `user-session=cinnamon` on Xorg.
+- Ensures `Color`, `ILoveCandy`, `ParallelDownloads = 10` in `pacman.conf` (with backup) and enables `paccache.timer`.
 
 ## Structure
 
 ```text
 nix-config/
-├── flake.nix                    # inputs: nixpkgs, home-manager, firefox-nightly, nix-flatpak
+├── flake.nix                    # inputs: nixpkgs, home-manager, firefox-nightly, nix-flatpak, xlibre-nixos
 ├── flake.lock                   # pinned versions (commit to Git)
-├── home.nix                     # user, stateVersion, imports, environment variables
-├── bootstrap.sh                 # installs Nix (Arch/others) and applies Home Manager
-├── update.sh                    # nix flake update + home-manager switch
+├── home.nix                     # Home Manager profile (shared by NixOS and standalone)
+├── bootstrap.sh                 # installs Nix on Arch/other distros and applies standalone HM
+├── update.sh                    # nix flake update + home-manager switch (standalone)
+├── nixos/
+│   ├── configuration.nix        # full NixOS system: Xlibre, Cinnamon Xorg, Steam, Flatpak, PS2DEV...
+│   └── hardware-configuration.nix # this machine (Btrfs root, vfat /boot, Limine, Intel+NVIDIA 470)
 ├── pkgs/
-│   └── brave-origin-nightly.nix # Brave Origin Nightly from the official .deb
+│   ├── brave-origin-nightly.nix # Brave Origin Nightly from the official .deb
+│   └── ps2dev.nix               # PS2DEV v2.0.0 (R5900 ee-gcc, IOP, DVP, PS2SDK, gsKit...)
 ├── system/
-│   └── essentials.sh            # host-only: Xlibre, Cinnamon Xorg + LightDM, pacman tweaks
+│   └── essentials.sh            # Arch-only host layer (Xlibre, Cinnamon Xorg + LightDM, pacman tweaks)
 ├── modules/
-│   ├── options.nix              # my.*.enable options (enable/disable categories)
-│   ├── nix.nix                  # Nix/Home Manager settings, cache, GC, genericLinux
+│   ├── options.nix              # my.*.enable options
+│   ├── nix.nix                  # Nix/HM settings, cache, GC
 │   ├── flatpak.nix              # declarative Flatpak/Flathub/Sober via nix-flatpak
+│   ├── ps2dev.nix               # PS2DEV package + env vars
 │   ├── shell.nix                # Bash, Starship, Zoxide, Direnv, Fzf, Bat, Eza, Btop, Tmux, Tealdeer
 │   ├── git.nix                  # Git + Delta
-│   └── packages/
-│       ├── cli.nix
-│       ├── dev.nix
-│       ├── desktop.nix
-│       ├── media.nix
-│       ├── ai.nix
-│       └── gaming.nix           # Steam, PrismLauncher, Moonlight, MangoHud
+│   └── packages/                # cli, dev, desktop, media, ai, gaming
 └── README.md
 ```
 
 ## Installation
 
-Requirements: Linux `x86_64`, systemd, internet and ~5 GB free for the Nix store.
+### Option A — NixOS (whole system)
 
-### 1. Nix + Home Manager
+> `nixos/hardware-configuration.nix` is pre-filled for the current machine (Intel 4th gen + NVIDIA GT 710, `/dev/sda2` Btrfs root, `/dev/sda1` vfat `/boot`, Limine EFI). On another machine, regenerate it with `nixos-generate-config`.
+
+From a NixOS installer or an existing NixOS system:
 
 ```bash
+git clone git@github.com:Renan2010p/nix-config.git ~/nix-config
 cd ~/nix-config
-./bootstrap.sh
+
+# Review hardware-configuration.nix (disk UUIDs, bootloader) before installing!
+sudo nixos-install --flake ~/nix-config#renan
 ```
 
-The script:
-
-1. Asks for your `sudo` password (the agent/AI cannot type your password).
-2. On Arch: installs the `nix` package via `pacman` and enables `nix-daemon.socket`.
-   On other distros: installs basic dependencies and runs the official Nix installer (`--daemon`).
-3. Writes a managed block in `/etc/nix/nix.conf` with flakes, caches, `auto-optimise-store`, `max-jobs = auto`, `cores = 0`, `keep-going`, disk-based GC (`min-free`/`max-free`) and `trusted-users`.
-4. Applies the configuration with `home-manager switch --flake .#renan`.
-
-After it finishes, reload your shell:
+From an existing NixOS system to switch to this configuration:
 
 ```bash
+sudo nixos-rebuild dry-build --flake ~/nix-config#renan   # evaluate without switching
+sudo nixos-rebuild boot --flake ~/nix-config#renan        # prepare next boot generation
+sudo nixos-rebuild switch --flake ~/nix-config#renan      # apply now
+```
+
+After first login:
+
+```bash
+passwd          # initial password is "changeme"
+ee-gcc --version
+```
+
+Notes:
+- The configuration uses the **NVIDIA legacy 470** driver (`hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.legacy_470`) with PRIME offload to the Intel iGPU, matching the current Arch setup. Xlibre comes from the `xlibre-nixos` overlay.
+- If you change GPUs or disks, edit `nixos/hardware-configuration.nix` and the `hardware.nvidia` block.
+- To update the system: `sudo nixos-rebuild switch --flake ~/nix-config#renan` (or `nix flake update` first).
+
+### Option B — Arch Linux / other distros (standalone Home Manager)
+
+Requirements: Linux `x86_64`, systemd, internet, ~5 GB free for the Nix store.
+
+```bash
+git clone git@github.com:Renan2010p/nix-config.git ~/nix-config
+cd ~/nix-config
+./bootstrap.sh          # installs Nix (pacman on Arch / official installer elsewhere) + applies HM
 exec bash -l
 ```
 
-### 2. Host layer (Arch: Xlibre + Cinnamon Xorg + LightDM)
+On Arch, for Xlibre + Cinnamon Xorg + LightDM + pacman tweaks (host layer):
 
 ```bash
-cd ~/nix-config
 ./system/essentials.sh
 ```
 
-Log out/in (or reboot) to enter Cinnamon through LightDM/Xlibre.
-Steam, Flatpak, Flathub and Sober are already handled by Nix in step 1.
+On other distros the script installs Cinnamon/LightDM with the distro Xorg and skips Xlibre.
+Steam, Flatpak, Flathub, Sober, PS2DEV, browsers, Godot and the rest are already installed by Nix.
 
-> If Nix is already installed and you only want to reapply the configuration:
-> `./bootstrap.sh --apply-only`
+> Reapply after edits: `home-manager switch --flake ~/nix-config#renan`
+> Update all flake inputs: `./update.sh`
+> Format Nix files: `nix fmt`
 
-## Daily usage
+## Daily usage / customization
 
-Edit the modules and apply:
-
-```bash
-cd ~/nix-config
-home-manager switch --flake .#renan
-```
-
-Update nixpkgs, Home Manager, Firefox Nightly and reapply:
-
-```bash
-./update.sh
-```
-
-Format the Nix files:
-
-```bash
-nix fmt
-```
-
-> If the directory is a Git repository and you create new files, run `git add` on them before `home-manager switch` (Nix only sees tracked files in Git).
-
-Manual garbage collection:
-
-```bash
-nix-collect-garbage --delete-older-than 30d
-```
-
-Rollback (Home Manager generations):
-
-```bash
-home-manager generations
-/nix/store/<...>-home-manager-generation/activate
-```
-
-## Customization
-
-### Disable categories
-
-In `home.nix`, uncomment and adjust:
-
-```nix
-my = {
-  gaming.enable = false;   # example: do not install Steam/PrismLauncher/Moonlight/MangoHud
-  desktop.enable = true;
-  # ...
-};
-```
-
-### Add packages
-
-Add them to `modules/packages/cli.nix` (or the category module) inside `home.packages`:
-
-```nix
-home.packages = with pkgs; [
-  # ...
-  htop
-  neofetch
-];
-```
-
-### Add Flatpak apps
-
-Add app IDs to `services.flatpak.packages` in `modules/flatpak.nix`:
-
-```nix
-packages = [
-  "org.vinegarhq.Sober"
-  "com.obsproject.Studio"
-];
-```
-
-### Use another user
-
-If using it on another machine with a different username, adjust:
-
-1. `flake.nix`: `homeConfigurations.<user>` (and `#renan` in the commands/scripts).
-2. `home.nix`: `home.username` and `home.homeDirectory`.
-3. `bootstrap.sh` / `update.sh`: `HM_CONFIG` and `TARGET_USER` (default `renan`).
+- Disable categories in `home.nix`:
+  ```nix
+  my = {
+    gaming.enable = false;
+    ps2.enable = false;
+    # ...
+  };
+  ```
+- Add packages in `modules/packages/<category>.nix`.
+- Add Flatpak apps in `modules/flatpak.nix` (`services.flatpak.packages`).
+- Change user: update `flake.nix` (`homeConfigurations.renan`, `nixosConfigurations.renan`), `home.nix` (`username`, `homeDirectory`), `nixos/configuration.nix` (`users.users.renan`, `home-manager.users.renan`) and `bootstrap.sh`/`update.sh` env vars.
 
 ## Notes
 
-- **Xlibre**: configured automatically on Arch (`xlibre-beta` repository, `xlibre-meta` package). On Debian/Fedora the script uses the distro Xorg, since Xlibre is not in their official repositories; install it manually there if you want it too.
-- **Cinnamon on Xorg**: LightDM uses the `cinnamon.desktop` session (Xorg). The script does not restart LightDM to avoid dropping your session; log out/reboot after running it.
-- **Godot**: `godot_4_8` is the latest stable release (4.8-stable, Dec 2026); Nix pulls it from the nixpkgs cache.
-- **Steam**: installed from Nix (`pkgs.steam`) with extra env paths pointing to host graphics drivers (`/usr/lib/dri`, `/usr/lib32/dri`, `/usr/share/glvnd/egl_vendor.d`, ...). On Arch you no longer need native `steam`/`[multilib]` for it.
-- **Flatpak/Sober**: managed in the **user** Flatpak installation by `nix-flatpak`. If you previously installed Sober system-wide (old script), you can remove the duplicate with `sudo flatpak uninstall org.vinegarhq.Sober`.
-- **NVIDIA / NixGL**: on systems with proprietary NVIDIA, Nix GUI apps may need `nixGL` (or host driver paths) to use the dedicated GPU. By default they use Mesa/Intel or software rendering; system configuration (Xorg/Wayland/drivers) remains the distro's responsibility.
-- **First activation**: downloads packages from the Nix cache (may take a few minutes). Subsequent activations are fast.
-- **Sandbox**: `sandbox = true` is the safe default. If some distro reports a sandbox error, change it to `sandbox = false` in `/etc/nix/nix.conf` and restart `nix-daemon.service`.
-- **Home Manager master + nixpkgs unstable**: `home.enableNixpkgsReleaseCheck = false` avoids version warnings.
-
-## Publish to GitHub
-
-```bash
-cd ~/nix-config
-git init -b main
-git add .
-git commit -m "Modular, portable Nix + Home Manager configuration"
-# Create an empty repository on GitHub, then:
-git remote add origin git@github.com:Renan2010p/nix-config.git
-git push -u origin main
-```
-
-> `flake.lock` must be committed. On any other machine:
-> `git clone git@github.com:Renan2010p/nix-config.git ~/nix-config && cd ~/nix-config && ./bootstrap.sh && ./system/essentials.sh`
+- **First activation / rebuild**: downloads packages and builds `ps2dev`, Xlibre and other non-cached packages (several minutes).
+- **PS2DEV** is the official prebuilt v2.0.0 tarball repackaged for Nix; R5900 GCC is 15.2.0. To bump, change version/url/hash in `pkgs/ps2dev.nix`.
+- **Brave Origin Nightly** is pinned to `1.103.31`; **Firefox Nightly** updates through `nix flake update`.
+- **Godot**: `godot_4_8` is the latest stable release (4.8-stable, Dec 2026).
+- **NVIDIA / NixGL**: on standalone Arch, Nix GUI apps may need `nixGL` to use the dedicated GPU; on NixOS the system drivers are used directly.
+- **Flatpak/Sober**: managed in the user Flatpak installation by `nix-flatpak`. If you previously installed Sober system-wide, remove the duplicate with `sudo flatpak uninstall org.vinegarhq.Sober`.
+- **Sandbox**: `sandbox = true` is the default; if a distro reports sandbox issues in standalone mode, set `sandbox = false` in `/etc/nix/nix.conf` and restart `nix-daemon.service`.
