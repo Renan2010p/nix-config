@@ -7,6 +7,7 @@ let
   cargoHome = "${config.home.homeDirectory}/.cargo";
 
   # Installs stable and nightly via rustup (idempotent) and sets stable as default.
+  # Runs as a systemd user service so it never blocks boot/login.
   rustupToolchains = pkgs.writeShellScript "rustup-toolchains" ''
     set -eu
     export RUSTUP_HOME="${rustupHome}"
@@ -39,11 +40,15 @@ in
       CARGO_HOME = cargoHome;
     };
 
-    # Runs on each activation; skips already-installed toolchains.
-    home.activation.rustupToolchains = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      if [ -z "''${DRY_RUN:-}" ]; then
-        run ${rustupToolchains} || true
-      fi
-    '';
+    systemd.user.services.rustup-toolchains = {
+      Unit.Description = "Provision rustup stable and nightly toolchains";
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${rustupToolchains}";
+        TimeoutStartSec = "30min";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
   };
 }

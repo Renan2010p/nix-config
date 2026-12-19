@@ -27,7 +27,7 @@ It contains two ways to use the same Home Manager profile:
 - **Flatpak (`modules/flatpak.nix`)**: `nix-flatpak` Home Manager module declares Flathub + Sober (`org.vinegarhq.Sober`) in the user installation, with weekly auto-updates.
 - **PS2 (`modules/ps2dev.nix`)**: installs `ps2dev` and sets `PS2DEV`, `PS2SDK`, `GSKIT`.
 - **VSCodium (`modules/vscodium.nix`)**: VSCodium with immutable Nix-managed extensions: **Zig** (`ziglang.vscode-zig`), **Error Lens** (`usernamehw.errorlens`), **Better C++ Syntax** (`jeff-hykin.better-cpp-syntax`, packaged in `pkgs/better-cpp-syntax.nix`) and **clangd** (`llvm-vs-code-extensions.vscode-clangd`); settings point `clangd.path`, `zig.path` and `zig.zls.path` to the Nix-provided binaries (`clang-tools`, `zig`, `zls`).
-- **Rust (`modules/rust.nix`)**: installs `rustup` and idempotently provisions **stable** and **nightly** toolchains (stable as default) plus `rust-analyzer`, `rustfmt` and `clippy`; sets `RUSTUP_HOME`/`CARGO_HOME`.
+- **Rust (`modules/rust.nix`)**: installs `rustup` and provisions **stable** and **nightly** toolchains (stable as default) plus `rust-analyzer`, `rustfmt` and `clippy` via an idempotent systemd user service (`rustup-toolchains`, runs at login, never blocks boot); sets `RUSTUP_HOME`/`CARGO_HOME`.
 - **Packages** split into togglable modules (`modules/options.nix`):
   - `cli`: terminal utilities, networking, files, monitoring.
   - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, clang + clang-tools (clangd), lld, Zig + ZLS, just, gh, **Godot 4.8-stable** (`godot_4_8`).
@@ -75,7 +75,7 @@ For a project flake/devShell:
 
 - Extensions are fetched from the VS Code Marketplace during the Nix build and linked read-only (`mutableExtensionsDir = false`), so manual extension installs are disabled; add/remove them in `modules/vscodium.nix`.
 - The **Zig** extension uses `zig` 0.17.1 and `zls` from Nix; **clangd** uses `clang-tools` (`clangd.path`); no runtime downloads are needed.
-- `rustup` is installed from Nix. The Home Manager activation script runs `rustup toolchain install` for `stable` and `nightly` on first switch (idempotent afterwards; needs network once), sets `stable` as default and adds `rust-analyzer`/`rustfmt`/`clippy`. Toolchains live in `~/.rustup` as usual, so `rust-toolchain.toml` works per project.
+- `rustup` is installed from Nix. A systemd user service (`rustup-toolchains.service`, started at login) runs `rustup toolchain install` for `stable` and `nightly` on first run (idempotent afterwards; needs network once), sets `stable` as default and adds `rust-analyzer`/`rustfmt`/`clippy`. Check progress with `systemctl --user status rustup-toolchains`. Toolchains live in `~/.rustup` as usual, so `rust-toolchain.toml` works per project.
 - To use only one toolchain or Nix-provided Rust instead, disable `my.rust.enable` in `home.nix`.
 
 ### Browsers
