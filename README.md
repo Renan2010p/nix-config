@@ -26,9 +26,11 @@ It contains two ways to use the same Home Manager profile:
 - **Git**: identity, `main` default branch, `pull.rebase`, `push.autoSetupRemote`, `rerere`, `git-lfs`, diffs with `delta`.
 - **Flatpak (`modules/flatpak.nix`)**: `nix-flatpak` Home Manager module declares Flathub + Sober (`org.vinegarhq.Sober`) in the user installation, with weekly auto-updates.
 - **PS2 (`modules/ps2dev.nix`)**: installs `ps2dev` and sets `PS2DEV`, `PS2SDK`, `GSKIT`.
+- **VSCodium (`modules/vscodium.nix`)**: VSCodium with immutable Nix-managed extensions: **Zig** (`ziglang.vscode-zig`), **Error Lens** (`usernamehw.errorlens`), **Better C++ Syntax** (`jeff-hykin.better-cpp-syntax`, packaged in `pkgs/better-cpp-syntax.nix`) and **clangd** (`llvm-vs-code-extensions.vscode-clangd`); settings point `clangd.path`, `zig.path` and `zig.zls.path` to the Nix-provided binaries (`clang-tools`, `zig`, `zls`).
+- **Rust (`modules/rust.nix`)**: installs `rustup` and idempotently provisions **stable** and **nightly** toolchains (stable as default) plus `rust-analyzer`, `rustfmt` and `clippy`; sets `RUSTUP_HOME`/`CARGO_HOME`.
 - **Packages** split into togglable modules (`modules/options.nix`):
   - `cli`: terminal utilities, networking, files, monitoring.
-  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8-stable** (`godot_4_8`).
+  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, clang + clang-tools (clangd), lld, Zig + ZLS, just, gh, **Godot 4.8-stable** (`godot_4_8`).
   - `desktop`: **Firefox Nightly** (`firefox-nightly-bin`), **Brave Origin Nightly** (`brave-origin-nightly-bin`), Discord, essential GNOME apps, Nerd Font JetBrains Mono, fontconfig, `~/.dmrc` with `Session=cinnamon`.
   - `media`: ffmpeg, mpv, vlc, yt-dlp, ImageMagick.
   - `ai`: opencode and llama.cpp.
@@ -69,6 +71,13 @@ For a project flake/devShell:
 }
 ```
 
+### VSCodium and Rust notes
+
+- Extensions are fetched from the VS Code Marketplace during the Nix build and linked read-only (`mutableExtensionsDir = false`), so manual extension installs are disabled; add/remove them in `modules/vscodium.nix`.
+- The **Zig** extension uses `zig` 0.17.1 and `zls` from Nix; **clangd** uses `clang-tools` (`clangd.path`); no runtime downloads are needed.
+- `rustup` is installed from Nix. The Home Manager activation script runs `rustup toolchain install` for `stable` and `nightly` on first switch (idempotent afterwards; needs network once), sets `stable` as default and adds `rust-analyzer`/`rustfmt`/`clippy`. Toolchains live in `~/.rustup` as usual, so `rust-toolchain.toml` works per project.
+- To use only one toolchain or Nix-provided Rust instead, disable `my.rust.enable` in `home.nix`.
+
 ### Browsers
 
 - **Firefox Nightly**: `nix-community/flake-firefox-nightly` (`firefox-nightly-bin`).
@@ -96,6 +105,7 @@ nix-config/
 │   └── hardware-configuration.nix # this machine (Btrfs root, vfat /boot, Limine, Intel+NVIDIA 470)
 ├── pkgs/
 │   ├── brave-origin-nightly.nix # Brave Origin Nightly from the official .deb
+│   ├── better-cpp-syntax.nix    # VSCodium extension jeff-hykin.better-cpp-syntax
 │   └── ps2dev.nix               # PS2DEV v2.0.0 (R5900 ee-gcc, IOP, DVP, PS2SDK, gsKit...)
 ├── system/
 │   └── essentials.sh            # Arch-only host layer (Xlibre, Cinnamon Xorg + LightDM, pacman tweaks)
@@ -104,6 +114,8 @@ nix-config/
 │   ├── nix.nix                  # Nix/HM settings, cache, GC
 │   ├── flatpak.nix              # declarative Flatpak/Flathub/Sober via nix-flatpak
 │   ├── ps2dev.nix               # PS2DEV package + env vars
+│   ├── vscodium.nix             # VSCodium + Zig/Error Lens/Better C++/clangd
+│   ├── rust.nix                 # rustup + stable/nightly toolchains
 │   ├── shell.nix                # Bash, Starship, Zoxide, Direnv, Fzf, Bat, Eza, Btop, Tmux, Tealdeer
 │   ├── git.nix                  # Git + Delta
 │   └── packages/                # cli, dev, desktop, media, ai, gaming
@@ -186,7 +198,8 @@ Steam, Flatpak, Flathub, Sober, PS2DEV, browsers, Godot and the rest are already
 
 ## Notes
 
-- **First activation / rebuild**: downloads packages and builds `ps2dev`, Xlibre and other non-cached packages (several minutes).
+- **First activation / rebuild**: downloads packages and builds `ps2dev`, Xlibre, the Better C++ Syntax VSIX and other non-cached packages (several minutes). On first switch, `rustup` also downloads the stable and nightly toolchains (network required once).
+- **VSCodium**: extensions managed declaratively in `modules/vscodium.nix`; `zig`, `zls` and `clang-tools` are installed in `modules/packages/dev.nix` and referenced by absolute Nix store paths in the settings.
 - **PS2DEV** is the official prebuilt v2.0.0 tarball repackaged for Nix; R5900 GCC is 15.2.0. To bump, change version/url/hash in `pkgs/ps2dev.nix`.
 - **Brave Origin Nightly** is pinned to `1.103.31`; **Firefox Nightly** updates through `nix flake update`.
 - **Godot**: `godot_4_8` is the latest stable release (4.8-stable, Dec 2026).

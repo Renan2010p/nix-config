@@ -55,5 +55,17 @@
       default = true;
       description = "Install the PS2DEV environment (R5900 ee-gcc, IOP/DVP toolchains, PS2SDK, gsKit, ps2client, ps2-packer).";
     };
+
+    vscodium.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install VSCodium with Zig, Error Lens, Better C++ Syntax and clangd extensions.";
+    };
+
+    rust.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install rustup and provision the stable and nightly toolchains (stable as default).";
+    };
   };
 }

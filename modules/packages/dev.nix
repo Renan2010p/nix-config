@@ -19,7 +19,12 @@
       pkg-config
       gdb
       clang
+      clang-tools
       lld
+
+      # Zig + language server (for the VSCodium Zig extension)
+      zig
+      zls
 
       # Development productivity
       just

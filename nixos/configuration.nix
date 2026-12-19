@@ -89,12 +89,17 @@
   services.flatpak.enable = true;
   programs.dconf.enable = true;
 
-  # --- PS2DEV toolchain (also installed in the Home Manager profile) --------
-  environment.systemPackages = [ pkgs.ps2dev ];
+  # --- PS2DEV toolchain + Rustup (also installed in the Home Manager profile)
+  environment.systemPackages = [
+    pkgs.ps2dev
+    pkgs.rustup
+  ];
   environment.sessionVariables = {
     PS2DEV = "${pkgs.ps2dev}/ps2dev";
     PS2SDK = "${pkgs.ps2dev}/ps2dev/ps2sdk";
     GSKIT = "${pkgs.ps2dev}/ps2dev/gsKit";
+    RUSTUP_HOME = "/home/renan/.rustup";
+    CARGO_HOME = "/home/renan/.cargo";
   };
 
   # --- User -----------------------------------------------------------------

@@ -57,6 +57,11 @@
       overlays.default = final: prev: {
         brave-origin-nightly-bin = final.callPackage ./pkgs/brave-origin-nightly.nix { };
         ps2dev = final.callPackage ./pkgs/ps2dev.nix { };
+        vscode-extensions = prev.vscode-extensions // {
+          jeff-hykin = (prev.vscode-extensions.jeff-hykin or { }) // {
+            better-cpp-syntax = final.callPackage ./pkgs/better-cpp-syntax.nix { };
+          };
+        };
       };
 
       # Full system (NixOS): pure Nix for OS + user environment.

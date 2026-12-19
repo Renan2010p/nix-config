@@ -6,6 +6,8 @@
     ./modules/nix.nix
     ./modules/flatpak.nix
     ./modules/ps2dev.nix
+    ./modules/rust.nix
+    ./modules/vscodium.nix
     ./modules/shell.nix
     ./modules/git.nix
     ./modules/packages/cli.nix
