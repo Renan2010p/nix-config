@@ -4,8 +4,8 @@
   config = lib.mkIf config.my.desktop.enable {
     home.packages = with pkgs; [
       # Navegadores
-      firefox
-      brave
+      firefox-nightly-bin
+      brave-origin-nightly-bin
 
       # Comunicação
       discord
@@ -24,5 +24,11 @@
 
     # Permite ao fontconfig enxergar as fontes instaladas pelo Nix.
     fonts.fontconfig.enable = true;
+
+    # Sessão padrão do usuário no LightDM: Cinnamon rodando em Xorg.
+    home.file.".dmrc".text = ''
+      [Desktop]
+      Session=cinnamon
+    '';
   };
 }

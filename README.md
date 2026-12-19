@@ -3,35 +3,55 @@
 Configuração **modular, declarativa e portátil** do Nix + Home Manager para o usuário `renan`.
 Funciona em **Arch Linux** (instalação via pacman) e em **outras distros Linux** (instalação pelo instalador oficial do Nix), sempre com o mesmo conjunto de apps e configurações.
 
+Ela tem duas camadas:
+
+1. **Usuário (Nix + Home Manager)** — apps e dotfiles declarativos, iguais em qualquer distro.
+2. **Sistema (script nativo)** — o que não deve ser gerenciado pelo Nix: Cinnamon em Xorg + LightDM, Steam, Flatpak + Sober e drivers.
+
 ## O que ele configura
+
+### Camada Nix / Home Manager
 
 - **Nix** com flakes habilitados, caches (`cache.nixos.org` + `nix-community`), otimizações de build (`max-jobs = auto`, `cores = 0`, `auto-optimise-store`) e coleta de lixo automática semanal (mantém 30 dias).
 - **Shell**: Bash com histórico maior, aliases e `starship` (com Nerd Font), `zoxide`, `direnv` + `nix-direnv`, `fzf`, `bat`, `eza`, `btop`, `tmux`, `tealdeer`.
 - **Git**: identidade, `main` como branch padrão, `pull.rebase`, `push.autoSetupRemote`, `rerere`, `git-lfs` e diffs com `delta`.
+- **Sessão padrão**: `~/.dmrc` com `Session=cinnamon` (Cinnamon no Xorg).
 - **Pacotes** divididos em módulos que podem ser ligados/desligados individualmente:
   - `cli`: utilitários de terminal, rede, arquivos e monitoramento.
-  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, Godot.
-  - `desktop`: Firefox, Brave, Discord, apps GNOME essenciais, Nerd Font JetBrains Mono e fontconfig.
+  - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8** (`godot_4_8`).
+  - `desktop`: **Firefox Nightly** (`firefox-nightly-bin`), **Brave Origin Nightly** (`brave-origin-nightly-bin`), Discord, apps GNOME essenciais, Nerd Font JetBrains Mono e fontconfig.
   - `media`: ffmpeg, mpv, vlc, yt-dlp, ImageMagick.
   - `ai`: opencode e llama.cpp.
   - `gaming`: PrismLauncher, Moonlight e MangoHud.
 - **Dotfiles**: o Home Manager gerencia apenas os arquivos declarados. Qualquer arquivo existente que for substituído é salvo como `*.hm-backup`.
 
-### O que NÃO é gerenciado pelo Nix
+#### Navegadores
 
-Coisas que dependem do sistema/drivers continuam sendo instaladas pela distro (para não quebrar integração):
-kernel, drivers NVIDIA/Intel, `steam`, `wine`, `sunshine`, `gamemode`, `flatpak` e apps Flatpak.
-Em qualquer distro nova, instale esses itens pelo gerenciador nativo se precisar.
+- **Firefox Nightly**: vem do flake `nix-community/flake-firefox-nightly` (atualizado junto com `./update.sh`).
+- **Brave Origin Nightly**: empacotado em `pkgs/brave-origin-nightly.nix` a partir do `.deb` oficial da Brave, na versão `1.103.31` (mesmo artefato do AUR `brave-origin-nightly-bin`). Para atualizar, mude `version`, `url` e `hash` no arquivo.
+
+### Camada nativa (`system/essenciais.sh`)
+
+- **Cinnamon em Xorg** com **LightDM** (`user-session=cinnamon`, greeter `lightdm-gtk-greeter`).
+- **Steam** nativo (habilita `[multilib]` no Arch se precisar; em Debian/Fedora tenta o pacote nativo e cai para Flatpak se não existir).
+- **Flatpak** + remote **Flathub** + app **Sober** (`org.vinegarhq.Sober`).
+
+> Drivers de vídeo (NVIDIA/Intel), kernel e afins continuam sendo instalados pela distro.
+> O Nix não mexe em Xorg, LightDM, Steam ou Flatpak para não quebrar a integração do sistema.
 
 ## Estrutura
 
 ```text
 nix-config/
-├── flake.nix                    # inputs: nixpkgs + home-manager; saída homeConfigurations.renan
+├── flake.nix                    # inputs: nixpkgs + home-manager + flake-firefox-nightly
 ├── flake.lock                   # versões travadas (commit no Git)
 ├── home.nix                     # usuário, stateVersion, imports, variáveis de ambiente
 ├── bootstrap.sh                 # instala o Nix (Arch/outras) e aplica o Home Manager
 ├── update.sh                    # nix flake update + home-manager switch
+├── pkgs/
+│   └── brave-origin-nightly.nix # Brave Origin Nightly a partir do .deb oficial
+├── system/
+│   └── essenciais.sh            # Cinnamon Xorg + LightDM, Steam, Flatpak + Sober (nativo)
 ├── modules/
 │   ├── options.nix              # opções my.*.enable (liga/desliga categorias)
 │   ├── nix.nix                  # ajustes Nix/Home Manager, cache, GC, genericLinux
@@ -50,6 +70,8 @@ nix-config/
 ## Instalação
 
 Requisitos: Linux `x86_64`, systemd, internet e ~5 GB livres para o store do Nix.
+
+### 1. Nix + Home Manager
 
 ```bash
 cd ~/nix-config
@@ -70,6 +92,16 @@ Depois de terminar, recarregue o shell:
 exec bash -l
 ```
 
+### 2. Camada nativa do sistema
+
+```bash
+cd ~/nix-config
+./system/essenciais.sh
+```
+
+Isso configura Cinnamon no Xorg/LightDM, instala Steam e garante Flatpak + Flathub + Sober.
+Faça logout/login (ou reinicie) para entrar no Cinnamon pelo LightDM.
+
 > Se o Nix já estiver instalado e você só quer reaplicar a configuração:
 > `./bootstrap.sh --apply-only`
 
@@ -82,11 +114,13 @@ cd ~/nix-config
 home-manager switch --flake .#renan
 ```
 
-Atualizar nixpkgs e Home Manager e reaplicar:
+Atualizar nixpkgs, Home Manager, Firefox Nightly e reaplicar:
 
 ```bash
 ./update.sh
 ```
+
+> Se o diretório for um repositório Git e você criar arquivos novos, rode `git add` neles antes do `home-manager switch` (o Nix só enxerga arquivos rastreados no Git).
 
 Coleta de lixo manual:
 
@@ -137,6 +171,8 @@ Se for usar em outra máquina com outro nome de usuário, ajuste:
 
 ## Observações
 
+- **Cinnamon em Xorg**: o LightDM usa a sessão `cinnamon.desktop` (Xorg). O script não reinicia o LightDM para não derrubar sua sessão; faça logout/reboot depois de rodar.
+- **Steam**: no Arch precisa do repositório `[multilib]` (o script habilita se faltar, com backup do `pacman.conf`). Drivers 32-bit (NVIDIA/Intel) continuam por conta da distro.
 - **NVIDIA / NixGL**: em sistemas com NVIDIA proprietária, apps GUI do Nix podem precisar de `nixGL` para usar a GPU dedicada. Por padrão eles usam Mesa/Intel ou software; a configuração do sistema (Xorg/Wayland/drivers) continua sendo a da distro.
 - **Primeira ativação**: baixa os pacotes do cache do Nix (pode levar alguns minutos). Ativações seguintes são rápidas.
 - **Sandbox**: `sandbox = true` é o padrão seguro. Se em alguma distro aparecer erro de sandbox, troque para `sandbox = false` em `/etc/nix/nix.conf` e reinicie `nix-daemon.service`.
@@ -155,4 +191,4 @@ git push -u origin main
 ```
 
 > O `flake.lock` deve ser commitado. Depois, em qualquer máquina:
-> `git clone <repo> ~/nix-config && cd ~/nix-config && ./bootstrap.sh`
+> `git clone <repo> ~/nix-config && cd ~/nix-config && ./bootstrap.sh && ./system/essenciais.sh`

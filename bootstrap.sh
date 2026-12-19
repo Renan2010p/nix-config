@@ -184,6 +184,7 @@ cat <<EOF
 Próximos passos:
   1. Recarregue o shell (ou faça logout/login):  exec bash -l
   2. Teste:  starship --version && btop --version && nix --version
-  3. Para atualizar depois:  ./update.sh
-  4. Dotfiles antigos foram salvos como *.hm-backup (ex.: ~/.bashrc.hm-backup)
+  3. Camada nativa (Cinnamon Xorg, Steam, Flatpak + Sober):  ./system/essenciais.sh
+  4. Para atualizar depois:  ./update.sh
+  5. Dotfiles antigos foram salvos como *.hm-backup (ex.: ~/.bashrc.hm-backup)
 EOF

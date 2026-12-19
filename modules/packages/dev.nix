@@ -31,8 +31,8 @@
       # GitHub CLI
       gh
 
-      # Game engine (projetos em Godot)
-      godot
+      # Game engine (Godot 4.8, mesma versão do Arch atual)
+      godot_4_8
     ];
   };
 }
