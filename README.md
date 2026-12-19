@@ -91,10 +91,38 @@ Only needed when not using the NixOS configuration:
 - Configures LightDM for `user-session=cinnamon` on Xorg.
 - Ensures `Color`, `ILoveCandy`, `ParallelDownloads = 10` in `pacman.conf` (with backup) and enables `paccache.timer`.
 
+## Build your own ISO / distro
+
+The flake exposes a bootable live/installer ISO built from the same profile:
+
+```bash
+# Local build (needs Nix with flakes and ~20 GiB free)
+nix build .#iso --print-build-logs
+ls -lh result/iso/
+# flash to USB (replace /dev/sdX!)
+sudo dd if=result/iso/nixos-cinnamon-*.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+`nixos/iso.nix` builds a live ISO with:
+- **Cinnamon on Xorg + LightDM** with **autologin** as user `renan` (passwordless sudo);
+- **Xlibre** via the same overlay, with generic live drivers (`modesetting`, `amdgpu`, `nouveau`, `fbdev`);
+- the full Home Manager profile (Firefox Nightly, Brave Origin Nightly, Steam, Godot, VSCodium + extensions, Zig/ZLS/clangd, rustup, PS2DEV toolchain, Flatpak/Sober via nix-flatpak);
+- this repository inside the ISO at `/iso/nix-config` (so you can run `/iso/nix-config/setup.sh` from the live system to install onto a disk).
+
+### GitHub Actions workflow
+
+`.github/workflows/build-iso.yml` builds the ISO automatically and uploads it as a workflow artifact:
+
+- Triggers: manual **Run workflow** (`workflow_dispatch`), pushes to `main`, and tags `v*`.
+- Uses `wimpysworld/nothing-but-nix` to free runner disk space, installs Nix and runs `nix build .#iso`.
+- Artifact name: `nixos-cinnamon-xlibre-<commit-sha>` (download from the workflow run's **Artifacts** section).
+- On tags `v*`, the ISO is also attached to the **GitHub Release** (`softprops/action-gh-release`).
+
 ## Structure
 
 ```text
 nix-config/
+├── .github/workflows/build-iso.yml # GitHub Actions: builds .#iso and publishes artifact/release
 ├── flake.nix                    # inputs: nixpkgs, home-manager, firefox-nightly, nix-flatpak, xlibre-nixos
 ├── flake.lock                   # pinned versions (commit to Git)
 ├── home.nix                     # Home Manager profile (shared by NixOS and standalone)

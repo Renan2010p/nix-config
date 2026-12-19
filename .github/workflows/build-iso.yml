@@ -1,0 +1,58 @@
+name: Build NixOS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  iso:
+    name: Build nixosConfigurations.iso
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Free disk space and prepare /nix
+        uses: wimpysworld/nothing-but-nix@v12
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            substituters = https://cache.nixos.org https://nix-community.cachix.org
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+
+      - name: Build ISO
+        run: |
+          nix build --print-build-logs .#iso
+          echo "== ISO output =="
+          ls -lh result/iso/
+          mkdir -p dist
+          cp -Lv result/iso/* dist/
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nixos-cinnamon-xlibre-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach ISO to GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3.1.0
+        with:
+          files: dist/*
+          generate_release_notes: true

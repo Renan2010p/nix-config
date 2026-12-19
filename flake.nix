@@ -52,6 +52,17 @@
       };
 
       hm = home-manager.packages.${system}.home-manager;
+
+      nixosIso = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = {
+          inherit inputs self;
+        };
+        modules = [
+          home-manager.nixosModules.home-manager
+          ./nixos/iso.nix
+        ];
+      };
     in
     {
       overlays.default = final: prev: {
@@ -89,6 +100,9 @@
         ];
       };
 
+      # Bootable live/installer ISO (Cinnamon + Xlibre + apps + PS2DEV).
+      nixosConfigurations.iso = nixosIso;
+
       # Home Manager standalone (Arch Linux / other distros with Nix installed).
       # Change "renan" here (and in home.nix) if using another user.
       homeConfigurations.renan = home-manager.lib.homeManagerConfiguration {
@@ -111,6 +125,7 @@
         brave-origin-nightly-bin = pkgs.brave-origin-nightly-bin;
         firefox-nightly-bin = pkgs.firefox-nightly-bin;
         ps2dev = pkgs.ps2dev;
+        iso = nixosIso.config.system.build.isoImage;
       };
 
       formatter.${system} = pkgs.nixfmt;
