@@ -24,6 +24,10 @@ jobs:
 
       - name: Free disk space and prepare /nix
         uses: wimpysworld/nothing-but-nix@v12
+        with:
+          hatchet-protocol: cleave
+          # Keep enough space on / for the ISO build temp files and workspace.
+          root-safe-haven: '16384'
 
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
