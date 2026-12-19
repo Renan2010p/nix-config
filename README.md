@@ -131,6 +131,7 @@ nix-config/
 ├── setup.sh                     # NixOS ISO installer + post-install setup (wipes target disk)
 ├── nixos/
 │   ├── configuration.nix        # full NixOS system: Xlibre, Cinnamon Xorg, Steam, Flatpak, PS2DEV...
+│   ├── iso.nix                  # live/installer ISO (Cinnamon autologin, Xlibre, apps, repo on ISO)
 │   └── hardware-configuration.nix # this machine (Btrfs root, vfat /boot, Limine, Intel+NVIDIA 470)
 ├── pkgs/
 │   ├── brave-origin-nightly.nix # Brave Origin Nightly from the official .deb

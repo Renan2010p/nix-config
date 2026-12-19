@@ -33,6 +33,10 @@
     enable32Bit = true;
   };
 
+  # installation-cd-graphical-base enables the VMware guest by default, which
+  # pulls xf86-input-vmmouse (not needed on the live ISO and broken with GCC 16).
+  virtualisation.vmware.guest.enable = lib.mkForce false;
+
   # --- Xlibre + Cinnamon on Xorg + LightDM autologin --------------------------
   services.xserver = {
     enable = true;
