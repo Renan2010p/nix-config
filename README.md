@@ -226,6 +226,20 @@ Steam, Flatpak, Flathub, Sober, PS2DEV, browsers, Godot and the rest are already
 - Add Flatpak apps in `modules/flatpak.nix` (`services.flatpak.packages`).
 - Change user: update `flake.nix` (`homeConfigurations.renan`, `nixosConfigurations.renan`), `home.nix` (`username`, `homeDirectory`), `nixos/configuration.nix` (`users.users.renan`, `home-manager.users.renan`) and `bootstrap.sh`/`update.sh` env vars.
 
+## Validation (QEMU / NixOS ISO)
+
+The installer was tested end-to-end in a UEFI QEMU/KVM VM booted from the official NixOS minimal ISO (`27.05pre1143916.23bf328`, kernel 7.3.9) with a 40 GiB virtio disk:
+
+- `setup.sh --disk /dev/vda --yes` partitioned/formatted the disk, copied the repo to `/home/renan/nix-config`, generated `hardware-configuration.nix`, and `nixos-install --flake ...#renan` finished with `NixOS installation complete!`.
+- The installed system booted via Limine and LightDM/display-manager started.
+- Login as `renan` (password `changeme` with `--yes`) worked; verified inside the installed system:
+  - `/etc/nixos -> /home/renan/nix-config`, hostname `renan`, `nix-daemon` active;
+  - `ee-gcc --version` / `mips64r5900el-ps2-elf-gcc --version` → GCC 15.2.0; `iop-gcc --version` → 15.2.0; `ps2client` available;
+  - `gcc --version` → 16.2.0; `clang --version` / `clangd --version` → 21.1.8; `zig version` / `zls --version` → 0.17.1;
+  - `rustup toolchain list` → `stable-x86_64-unknown-linux-gnu (active, default)` and `nightly-x86_64-unknown-linux-gnu`;
+  - VSCodium extensions installed: `ziglang.vscode-zig`, `usernamehw.errorlens`, `jeff-hykin.better-cpp-syntax`, `llvm-vs-code-extensions.vscode-clangd`, plus `~/.config/VSCodium/User/settings.json`.
+- `sudo nixos-rebuild switch` inside the installed system successfully built and switched to the next generation (the final live unit-restart step was interrupted in the VM after the system profile and boot entry were already updated).
+
 ## Notes
 
 - **First activation / rebuild**: downloads packages and builds `ps2dev`, Xlibre, the Better C++ Syntax VSIX and other non-cached packages (several minutes). On first switch, `rustup` also downloads the stable and nightly toolchains (network required once).

@@ -154,6 +154,12 @@ rm -rf /mnt/etc/nixos
 
 chown -R 1000:1000 /mnt/home/renan
 
+# Make sure the regenerated hardware-configuration.nix is visible to the flake
+# (relevant when the copied repo is a Git checkout).
+if [ -d "$TARGET_REPO/.git" ]; then
+  git -C "$TARGET_REPO" add -A >/dev/null 2>&1 || true
+fi
+
 # --- Password ----------------------------------------------------------------
 USER_PASSWORD=""
 if [ "$ASSUME_YES" -ne 1 ]; then
