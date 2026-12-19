@@ -3,10 +3,7 @@
 **Modular, declarative and portable** Nix + Home Manager configuration for user `renan`.
 Works on **Arch Linux** (installed via pacman) and on **other Linux distros** (installed via the official Nix installer), always with the same set of apps and settings.
 
-It has two layers:
-
-1. **User (Nix + Home Manager)** — declarative apps and dotfiles, identical on any distro.
-2. **System (native script)** — things Nix should not manage: Cinnamon on Xorg + LightDM, Steam, Flatpak + Sober, Xlibre and drivers.
+It is **Nix-first**: user apps, dotfiles, Steam, Flatpak + Sober, browsers, Godot, etc. are all declared in Nix/Home Manager. The native script only touches host-level pieces that standalone Home Manager cannot manage on Arch (Xlibre, Cinnamon/LightDM, pacman settings).
 
 ## What it configures
 
@@ -16,13 +13,18 @@ It has two layers:
 - **Shell**: Bash with larger history, aliases and `starship` (with Nerd Font), `zoxide`, `direnv` + `nix-direnv`, `fzf`, `bat`, `eza`, `btop`, `tmux`, `tealdeer`.
 - **Git**: identity, `main` as default branch, `pull.rebase`, `push.autoSetupRemote`, `rerere`, `git-lfs` and diffs with `delta`.
 - **Default session**: `~/.dmrc` with `Session=cinnamon` (Cinnamon on Xorg).
+- **Flatpak (pure Nix)** via `nix-flatpak` Home Manager module:
+  - Flathub remote declared in Nix;
+  - **Sober** (`org.vinegarhq.Sober`) declared in Nix and installed in the user Flatpak installation;
+  - weekly automatic Flatpak updates through a systemd user timer;
+  - `flatpak` CLI itself also comes from Nix.
 - **Packages** split into modules that can be enabled/disabled individually:
   - `cli`: terminal utilities, networking, files and monitoring.
   - `dev`: Python/uv, Node/pnpm, Go, C/C++, cmake/meson/ninja, gdb, lld, just, gh, **Godot 4.8-stable** (`godot_4_8`, latest stable release).
   - `desktop`: **Firefox Nightly** (`firefox-nightly-bin`), **Brave Origin Nightly** (`brave-origin-nightly-bin`), Discord, essential GNOME apps, Nerd Font JetBrains Mono and fontconfig.
   - `media`: ffmpeg, mpv, vlc, yt-dlp, ImageMagick.
   - `ai`: opencode and llama.cpp.
-  - `gaming`: PrismLauncher, Moonlight and MangoHud.
+  - `gaming`: **Steam** (`pkgs.steam` with host graphics-driver paths enabled for non-NixOS distros), PrismLauncher, Moonlight and MangoHud.
 - **Dotfiles**: Home Manager only manages declared files. Any existing file it replaces is saved as `*.hm-backup`.
 
 #### Browsers
@@ -30,22 +32,22 @@ It has two layers:
 - **Firefox Nightly**: comes from the `nix-community/flake-firefox-nightly` flake (updated together with `./update.sh`).
 - **Brave Origin Nightly**: packaged in `pkgs/brave-origin-nightly.nix` from Brave's official `.deb`, version `1.103.31` (same artifact as AUR `brave-origin-nightly-bin`). To update, change `version`, `url` and `hash` in that file.
 
-### Native layer (`system/essentials.sh`)
+### Host layer (`system/essentials.sh`) — Arch-centric
+
+Home Manager standalone cannot manage display managers or system X servers on Arch, so this small script handles only:
 
 - **Xlibre** on Arch (Xorg fork): adds the `xlibre-beta` repository (`packages.xlibre.net/arch/beta`) and installs `xlibre-meta` instead of `xorg-server`/`xorg-server-common`.
 - **Cinnamon on Xorg** with **LightDM** (`user-session=cinnamon`, `lightdm-gtk-greeter` greeter).
-- **Steam** natively (enables `[multilib]` on Arch if needed; on Debian/Fedora tries the native package and falls back to Flatpak if unavailable).
-- **Flatpak** + **Flathub** remote + **Sober** app (`org.vinegarhq.Sober`).
-- **Arch package optimizations**: ensures `Color`, `ILoveCandy` and `ParallelDownloads = 10` in `pacman.conf` (with backup) and installs `pacman-contrib` with `paccache.timer` to clean the package cache automatically (keeps the last 3 versions).
+- **Arch package-cache optimizations**: ensures `Color`, `ILoveCandy` and `ParallelDownloads = 10` in `pacman.conf` (with backup) and installs `pacman-contrib` with `paccache.timer` to clean the package cache automatically (keeps the last 3 versions).
 
 > Video drivers (NVIDIA/Intel), kernel and similar items are still installed by the distro.
-> Nix does not touch Xorg, LightDM, Steam or Flatpak to avoid breaking system integration.
+> On Debian/Fedora the script falls back to the distro Xorg (Xlibre is automatic only on Arch).
 
 ## Structure
 
 ```text
 nix-config/
-├── flake.nix                    # inputs: nixpkgs + home-manager + flake-firefox-nightly
+├── flake.nix                    # inputs: nixpkgs, home-manager, firefox-nightly, nix-flatpak
 ├── flake.lock                   # pinned versions (commit to Git)
 ├── home.nix                     # user, stateVersion, imports, environment variables
 ├── bootstrap.sh                 # installs Nix (Arch/others) and applies Home Manager
@@ -53,10 +55,11 @@ nix-config/
 ├── pkgs/
 │   └── brave-origin-nightly.nix # Brave Origin Nightly from the official .deb
 ├── system/
-│   └── essentials.sh            # Cinnamon Xorg + LightDM, Xlibre, Steam, Flatpak + Sober (native)
+│   └── essentials.sh            # host-only: Xlibre, Cinnamon Xorg + LightDM, pacman tweaks
 ├── modules/
 │   ├── options.nix              # my.*.enable options (enable/disable categories)
 │   ├── nix.nix                  # Nix/Home Manager settings, cache, GC, genericLinux
+│   ├── flatpak.nix              # declarative Flatpak/Flathub/Sober via nix-flatpak
 │   ├── shell.nix                # Bash, Starship, Zoxide, Direnv, Fzf, Bat, Eza, Btop, Tmux, Tealdeer
 │   ├── git.nix                  # Git + Delta
 │   └── packages/
@@ -65,7 +68,7 @@ nix-config/
 │       ├── desktop.nix
 │       ├── media.nix
 │       ├── ai.nix
-│       └── gaming.nix
+│       └── gaming.nix           # Steam, PrismLauncher, Moonlight, MangoHud
 └── README.md
 ```
 
@@ -94,15 +97,15 @@ After it finishes, reload your shell:
 exec bash -l
 ```
 
-### 2. Native system layer
+### 2. Host layer (Arch: Xlibre + Cinnamon Xorg + LightDM)
 
 ```bash
 cd ~/nix-config
 ./system/essentials.sh
 ```
 
-This configures Xlibre + Cinnamon on Xorg/LightDM, installs Steam and ensures Flatpak + Flathub + Sober.
-Log out/in (or reboot) to enter Cinnamon through LightDM.
+Log out/in (or reboot) to enter Cinnamon through LightDM/Xlibre.
+Steam, Flatpak, Flathub and Sober are already handled by Nix in step 1.
 
 > If Nix is already installed and you only want to reapply the configuration:
 > `./bootstrap.sh --apply-only`
@@ -120,6 +123,12 @@ Update nixpkgs, Home Manager, Firefox Nightly and reapply:
 
 ```bash
 ./update.sh
+```
+
+Format the Nix files:
+
+```bash
+nix fmt
 ```
 
 > If the directory is a Git repository and you create new files, run `git add` on them before `home-manager switch` (Nix only sees tracked files in Git).
@@ -145,7 +154,7 @@ In `home.nix`, uncomment and adjust:
 
 ```nix
 my = {
-  gaming.enable = false;   # example: do not install PrismLauncher/Moonlight/MangoHud
+  gaming.enable = false;   # example: do not install Steam/PrismLauncher/Moonlight/MangoHud
   desktop.enable = true;
   # ...
 };
@@ -163,6 +172,17 @@ home.packages = with pkgs; [
 ];
 ```
 
+### Add Flatpak apps
+
+Add app IDs to `services.flatpak.packages` in `modules/flatpak.nix`:
+
+```nix
+packages = [
+  "org.vinegarhq.Sober"
+  "com.obsproject.Studio"
+];
+```
+
 ### Use another user
 
 If using it on another machine with a different username, adjust:
@@ -176,8 +196,9 @@ If using it on another machine with a different username, adjust:
 - **Xlibre**: configured automatically on Arch (`xlibre-beta` repository, `xlibre-meta` package). On Debian/Fedora the script uses the distro Xorg, since Xlibre is not in their official repositories; install it manually there if you want it too.
 - **Cinnamon on Xorg**: LightDM uses the `cinnamon.desktop` session (Xorg). The script does not restart LightDM to avoid dropping your session; log out/reboot after running it.
 - **Godot**: `godot_4_8` is the latest stable release (4.8-stable, Dec 2026); Nix pulls it from the nixpkgs cache.
-- **Steam**: on Arch it needs the `[multilib]` repository (the script enables it if missing, with a `pacman.conf` backup). 32-bit drivers (NVIDIA/Intel) remain the distro's responsibility.
-- **NVIDIA / NixGL**: on systems with proprietary NVIDIA, Nix GUI apps may need `nixGL` to use the dedicated GPU. By default they use Mesa/Intel or software rendering; system configuration (Xorg/Wayland/drivers) remains the distro's responsibility.
+- **Steam**: installed from Nix (`pkgs.steam`) with extra env paths pointing to host graphics drivers (`/usr/lib/dri`, `/usr/lib32/dri`, `/usr/share/glvnd/egl_vendor.d`, ...). On Arch you no longer need native `steam`/`[multilib]` for it.
+- **Flatpak/Sober**: managed in the **user** Flatpak installation by `nix-flatpak`. If you previously installed Sober system-wide (old script), you can remove the duplicate with `sudo flatpak uninstall org.vinegarhq.Sober`.
+- **NVIDIA / NixGL**: on systems with proprietary NVIDIA, Nix GUI apps may need `nixGL` (or host driver paths) to use the dedicated GPU. By default they use Mesa/Intel or software rendering; system configuration (Xorg/Wayland/drivers) remains the distro's responsibility.
 - **First activation**: downloads packages from the Nix cache (may take a few minutes). Subsequent activations are fast.
 - **Sandbox**: `sandbox = true` is the safe default. If some distro reports a sandbox error, change it to `sandbox = false` in `/etc/nix/nix.conf` and restart `nix-daemon.service`.
 - **Home Manager master + nixpkgs unstable**: `home.enableNixpkgsReleaseCheck = false` avoids version warnings.

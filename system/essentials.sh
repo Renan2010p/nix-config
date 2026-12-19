@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Native layer (outside Nix): Cinnamon on Xorg + LightDM, Xlibre (Arch), Steam,
-# Flatpak + Sober and package optimizations (pacman/paccache).
+# Host-only layer that Home Manager standalone cannot manage on Arch:
+# Xlibre, Cinnamon on Xorg + LightDM, and pacman package-cache optimizations.
+# Everything user-level (Steam, Flatpak + Sober, browsers, Godot, ...) is pure Nix.
 set -euo pipefail
 
 TARGET_USER="${TARGET_USER:-$(id -un)}"
@@ -81,30 +82,6 @@ EOF
   fi
 }
 
-install_flatpak_sober() {
-  if ! command -v flatpak >/dev/null 2>&1; then
-    warn "flatpak not found; install it and run the script again."
-    return 1
-  fi
-
-  ok "Adding Flathub remote (system)..."
-  sudo flatpak remote-add --if-not-exists --system flathub https://flathub.org/repo/flathub.flatpakrepo
-
-  if flatpak info --system org.vinegarhq.Sober >/dev/null 2>&1; then
-    ok "Sober (Flatpak) is already installed."
-  else
-    ok "Installing Sober (org.vinegarhq.Sober) via Flatpak..."
-    sudo flatpak install -y --noninteractive --system flathub org.vinegarhq.Sober
-  fi
-}
-
-install_steam_flatpak_fallback() {
-  warn "Trying to install Steam via Flatpak (com.valvesoftware.Steam)..."
-  sudo flatpak remote-add --if-not-exists --system flathub https://flathub.org/repo/flathub.flatpakrepo
-  sudo flatpak install -y --noninteractive --system flathub com.valvesoftware.Steam \
-    || warn "Could not install Steam automatically. Install it with your distro's package manager."
-}
-
 install_arch() {
   optimize_pacman_arch
   ensure_xlibre_repo_arch
@@ -133,31 +110,10 @@ install_arch() {
     xorg-xinit
     xorg-xrandr
     xorg-xinput
-    flatpak
     pacman-contrib
   )
 
-  if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
-    ok "Enabling the [multilib] repository in /etc/pacman.conf (backup created)..."
-    backup_pacman_conf
-    sudo awk '
-      BEGIN { in_multi = 0 }
-      /^#\[multilib\]$/ { print "[multilib]"; in_multi = 1; next }
-      in_multi && /^#Include = \/etc\/pacman\.d\/mirrorlist$/ {
-        print "Include = /etc/pacman.d/mirrorlist"
-        in_multi = 0
-        next
-      }
-      { print }
-    ' /etc/pacman.conf > /tmp/pacman.conf.renan
-    sudo install -m 0644 /tmp/pacman.conf.renan /etc/pacman.conf
-    rm -f /tmp/pacman.conf.renan
-    sudo pacman -Sy --noconfirm
-  fi
-
-  pkgs+=(steam)
-
-  ok "Installing native Arch packages (Xlibre + Cinnamon Xorg + Steam + Flatpak): ${pkgs[*]}"
+  ok "Installing host packages on Arch (Xlibre + Cinnamon Xorg + LightDM): ${pkgs[*]}"
   sudo pacman -S --needed --noconfirm "${pkgs[@]}"
 
   # Automatic pacman package cache cleanup (keeps the last 3 versions).
@@ -167,44 +123,25 @@ install_arch() {
   fi
 
   configure_cinnamon_xorg
-  install_flatpak_sober || true
 }
 
 install_debian() {
   warn "Xlibre is configured automatically only on Arch; on Debian/Ubuntu the distro Xorg will be used."
-  ok "Updating apt and installing Cinnamon (Xorg), LightDM, Flatpak..."
-  sudo dpkg --add-architecture i386 || true
+  ok "Updating apt and installing Cinnamon (Xorg), LightDM..."
   sudo apt-get update
   sudo apt-get install -y \
     cinnamon lightdm lightdm-gtk-greeter \
-    xorg xinit x11-xserver-utils \
-    flatpak xdg-desktop-portal-gtk ca-certificates
-
+    xorg xinit x11-xserver-utils
   configure_cinnamon_xorg
-  install_flatpak_sober || true
-
-  if ! sudo apt-get install -y steam-installer 2>/dev/null; then
-    if ! sudo apt-get install -y steam 2>/dev/null; then
-      install_steam_flatpak_fallback || true
-    fi
-  fi
 }
 
 install_fedora() {
   warn "Xlibre is configured automatically only on Arch; on Fedora the distro Xorg will be used."
-  ok "Installing Cinnamon (Xorg), LightDM, Flatpak (dnf)..."
+  ok "Installing Cinnamon (Xorg), LightDM (dnf)..."
   sudo dnf install -y \
     cinnamon lightdm lightdm-gtk-greeter \
-    xorg-x11-server-Xorg xorg-x11-xinit xrandr \
-    flatpak
-
+    xorg-x11-server-Xorg xorg-x11-xinit xrandr
   configure_cinnamon_xorg
-  install_flatpak_sober || true
-
-  if ! sudo dnf install -y steam 2>/dev/null; then
-    warn "Steam not found in the repos (Fedora needs RPM Fusion nonfree)."
-    install_steam_flatpak_fallback || true
-  fi
 }
 
 case " ${DISTRO_ID} ${DISTRO_LIKE} " in
@@ -212,20 +149,21 @@ case " ${DISTRO_ID} ${DISTRO_LIKE} " in
   *" debian "*|*" ubuntu "*) install_debian ;;
   *" fedora "*|*" rhel "*) install_fedora ;;
   *)
-    die "Distro '${PRETTY}' is not supported by this script. Manually install Cinnamon + LightDM (Xorg), Steam and Flatpak + org.vinegarhq.Sober."
+    die "Distro '${PRETTY}' is not supported by this script. Manually install Cinnamon + LightDM (Xorg)."
     ;;
 esac
 
-ok "Native layer complete."
+ok "Host layer complete."
 cat <<EOF
 
 Done:
   - Xlibre configured on Arch (xlibre-beta repository + xlibre-meta)
   - Cinnamon on Xorg configured as the LightDM session
     (/etc/lightdm/lightdm.conf.d/90-renan-cinnamon-xorg.conf)
-  - Steam installed (or Flatpak fallback attempt logged above)
-  - Flatpak + Flathub + Sober verified
   - pacman: Color/ILoveCandy/ParallelDownloads and paccache.timer (Arch)
+
+Steam, Flatpak + Flathub + Sober, browsers and the rest of the user apps are
+declared in Nix (see modules/ and run ./bootstrap.sh).
 
 Log out/in (or reboot) to enter Cinnamon through LightDM/Xlibre.
 Video drivers (NVIDIA/Intel/etc.) remain the distro's responsibility.

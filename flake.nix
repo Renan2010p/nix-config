@@ -13,6 +13,10 @@
       url = "github:nix-community/flake-firefox-nightly";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    nix-flatpak = {
+      url = "github:gmodena/nix-flatpak/?ref=v0.8.0";
+    };
   };
 
   outputs =
@@ -21,6 +25,7 @@
       nixpkgs,
       home-manager,
       firefox-nightly,
+      nix-flatpak,
       ...
     }:
     let
@@ -43,7 +48,10 @@
       # Change "renan" here (and in home.nix) if using another user.
       homeConfigurations.renan = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
-        modules = [ ./home.nix ];
+        modules = [
+          nix-flatpak.homeManagerModules.nix-flatpak
+          ./home.nix
+        ];
       };
 
       apps.${system} = {
@@ -58,5 +66,7 @@
         brave-origin-nightly-bin = pkgs.brave-origin-nightly-bin;
         firefox-nightly-bin = pkgs.firefox-nightly-bin;
       };
+
+      formatter.${system} = pkgs.nixfmt;
     };
 }

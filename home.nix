@@ -4,6 +4,7 @@
   imports = [
     ./modules/options.nix
     ./modules/nix.nix
+    ./modules/flatpak.nix
     ./modules/shell.nix
     ./modules/git.nix
     ./modules/packages/cli.nix
