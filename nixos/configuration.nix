@@ -37,6 +37,8 @@
     "init_on_alloc=0"
     "init_on_free=0"
     "audit=0"
+    "console=tty0"
+    "console=ttyS0,115200"
   ];
   boot.blacklistedKernelModules = [ "nouveau" ];
 
