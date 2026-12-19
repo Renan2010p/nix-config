@@ -18,7 +18,7 @@
       ninja
       pkg-config
       gdb
-      clang
+      clang-only
       clang-tools
       lld
 

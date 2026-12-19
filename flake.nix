@@ -57,6 +57,18 @@
       overlays.default = final: prev: {
         brave-origin-nightly-bin = final.callPackage ./pkgs/brave-origin-nightly.nix { };
         ps2dev = final.callPackage ./pkgs/ps2dev.nix { };
+
+        # Clang wrapper without the `cc`/`c++` symlinks, so it can coexist
+        # with the gcc wrapper in the same profile (gcc owns cc/c++/cpp).
+        clang-only = final.runCommand "clang-only-${final.clang.version}" { } ''
+          mkdir -p "$out/bin"
+          for name in clang clang++ clang-cpp; do
+            if [ -e "${final.clang}/bin/$name" ]; then
+              ln -s "${final.clang}/bin/$name" "$out/bin/$name"
+            fi
+          done
+        '';
+
         vscode-extensions = prev.vscode-extensions // {
           jeff-hykin = (prev.vscode-extensions.jeff-hykin or { }) // {
             better-cpp-syntax = final.callPackage ./pkgs/better-cpp-syntax.nix { };

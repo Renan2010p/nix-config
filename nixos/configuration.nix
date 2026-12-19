@@ -94,7 +94,7 @@
   # --- PS2DEV toolchain + Rustup (also installed in the Home Manager profile)
   environment.systemPackages = [
     pkgs.gcc
-    pkgs.clang
+    pkgs.clang-only
     pkgs.clang-tools
     pkgs.ps2dev
     pkgs.rustup
